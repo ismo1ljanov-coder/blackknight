@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#050505">
 <link rel="icon" href="logo.jpg">
-<title>BlackKnight Club</title>
-<meta name="description" content="BlackKnight Club — Millat Umidi talabalari ovozi: muammolar, tadbirlar, Skill Swap.">
+<title>UniVoice — universitet ovozi</title>
+<meta name="description" content="UniVoice — universitet ovozi: muammolar, tadbirlar, Skill Swap.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -36,15 +36,14 @@
   color-scheme:light;
 }
 :root[data-theme="uv"]{
-  --bg:#01061c; --fg:#eaf2ff; --muted:rgba(234,242,255,.68); --dim:rgba(234,242,255,.52);
-  --wh:255,255,255; --gd:154,123,255; --gh:95,227,238; --gl:110,90,230; --gn:130,220,160; --bl:140,165,255; --rd:255,180,168; --fgc:234,242,255; --sv:190,205,235;
-  --gold:#9a7bff; --gold-hi:#8fe9f2; --gold-lo:#6b55e0; --gold-bg:rgba(154,123,255,.16); --gold-line:rgba(95,227,238,.42);
-  --metal:linear-gradient(135deg,#5fe3ee 0%,#7fa8ff 50%,#9a7bff 100%); --metal-text:var(--metal);
-  --glass:rgba(120,150,255,.06); --glass-2:rgba(120,150,255,.10); --line:rgba(140,170,255,.16); --line-2:rgba(140,170,255,.30);
-  --crest:"Poppins",system-ui,sans-serif; --font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --blue:#b9c6ff; --blue-bg:rgba(var(--bl),.2); --green:#a6ecbc; --green-bg:rgba(var(--gn),.18); --red:#ffb4a8; --silver:#d6dbe3;
-  --sheet:rgba(6,12,42,.96); --nav:rgba(4,9,32,.78); --scrim:rgba(1,4,18,.6); --emblem:0;
-  color-scheme:dark;
+  --bg:#060a1e; --fg:#eaf2ff; --muted:rgba(234,242,255,.68); --dim:rgba(234,242,255,.52);
+  --wh:255,255,255; --gd:63,227,242; --gh:63,227,242; --gl:74,141,255; --gn:130,220,160; --bl:140,165,255; --rd:255,180,168; --fgc:234,242,255; --sv:190,205,235;
+  --gold:#3fe3f2; --gold-hi:#3fe3f2; --gold-lo:#4a8dff; --gold-bg:rgba(63,227,242,.13); --gold-line:rgba(63,227,242,.42);
+  --metal:linear-gradient(135deg,#3fe3f2 0%,#4a8dff 60%,#9a6bff 100%); --metal-text:var(--metal);
+  --glass:rgba(255,255,255,.05); --glass-2:rgba(255,255,255,.09); --line:rgba(120,170,255,.16); --line-2:rgba(120,170,255,.30);
+  --crest:"Manrope",system-ui,sans-serif; --font:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --blue:#9dc0ff; --blue-bg:rgba(74,141,255,.18); --green:#a6ecbc; --green-bg:rgba(var(--gn),.18); --red:#ffb4a8; --silver:#d6dbe3;
+  --sheet:rgba(10,16,51,.97); --nav:rgba(12,18,48,.86); --scrim:rgba(1,4,18,.6); --emblem:0;
 }
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;overflow-x:hidden}
@@ -388,9 +387,13 @@ nav button.create svg{width:26px;height:26px}
 .onb .dots{display:flex;gap:6px}.onb .dots i{height:6px;width:6px;border-radius:3px;background:rgba(var(--wh),.25)}.onb .dots i.on{width:26px;background:var(--gold)}
 .club.has-cover .club-t b{color:#fff}
 :root[data-theme="uv"] .bgmark,:root[data-theme="uv"] .rule{display:none}
-:root[data-theme="uv"] body{background:radial-gradient(120% 60% at 50% -10%,#0d1a55 0%,#01061c 60%) fixed,#01061c}
+:root[data-theme="uv"] body{background:radial-gradient(120% 60% at 50% -10%,#142266 0%,#0a1033 45%,#060a1e 100%) fixed,#060a1e}
+:root[data-theme="uv"] .head .team{font-weight:800}
+.scope{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--glass);border:1px solid var(--line);margin:4px 0 10px}
+.scope button{height:38px;border:0;border-radius:10px;background:transparent;color:var(--muted);font:700 13px var(--font);cursor:pointer}
+.scope button[aria-pressed="true"]{background:var(--metal);color:#061024}
 :root[data-theme="uv"] .head .team{font-family:var(--crest);font-weight:700;letter-spacing:-.01em;font-size:20px}
-:root[data-theme="uv"] .head .logo{border-radius:50%;box-shadow:0 0 0 1.5px rgba(95,227,238,.55),0 0 22px rgba(95,140,255,.35)}
+:root[data-theme="uv"] .head .logo{border-radius:11px;box-shadow:0 0 18px rgba(74,141,255,.35)}
 :root[data-theme="uv"] .pagetitle h1{font-family:var(--crest);font-weight:700;letter-spacing:-.02em}
 :root[data-theme="uv"] .primary,:root[data-theme="uv"] .cta{color:#01061c}
 :root[data-theme="uv"] .glass{box-shadow:0 0 0 1px rgba(95,227,238,.06)}
@@ -454,6 +457,9 @@ if (TG) { try { TG.ready(); TG.expand(); } catch (e) {} }
 const UV = /univoice/i.test(location.hostname) || new URLSearchParams(location.search).has('uv');
 const BRAND = UV ? 'UniVoice' : 'Black Knight';
 const BRAND_TEAM = UV ? 'UniVoice jamoasi' : 'Black Knight Team';
+const LV = (n) => !UV || !n ? n : ({ 'Navkar': 'Boshlovchi', 'Ritsar': 'Faol', 'Qora ritsar': 'Lider' })[n] || n;
+const LOGO = UV ? 'uv-logo.jpg' : 'logo.jpg';
+if (UV) { try { document.querySelector('link[rel=icon]').href = LOGO; document.querySelector('nav [data-tab="ovoz"] span').textContent = 'Davra'; } catch (e) {} }
 const THEME_BG = { dark: '#050505', light: '#f6f1e5', uv: '#01061c' };
 function applyTheme(t) {
   document.documentElement.setAttribute('data-theme', t);
@@ -533,7 +539,7 @@ function meButton() {
   const pic = me.photo_url ? `<img src="${esc(me.photo_url)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : esc((me.name || '♞').trim().charAt(0).toUpperCase());
   return `<button class="iconbtn meava" data-tab="profil" aria-label="Profil"${on ? ' aria-current="page"' : ''}>${pic}<span class="dot" id="reqdot"${(S.requests || []).length ? '' : ' hidden'}></span></button>`;
 }
-const head = (title, extra = '') => `<header class="head"><img class="logo" src="logo.jpg" alt="${UV ? 'UniVoice' : 'Black Knight Team'} logotipi"><div class="grow"><div class="team">${UV ? 'UniVoice' : 'Black Knight Team'}</div><div class="uni">Millat Umidi University</div></div>${extra}${meButton()}</header>
+const head = (title, extra = '') => `<header class="head"><img class="logo" src="${LOGO}" alt="${UV ? 'UniVoice' : 'Black Knight Team'} logotipi"><div class="grow"><div class="team">${UV ? 'UniVoice' : 'Black Knight Team'}</div><div class="uni">Millat Umidi University</div></div>${extra}${meButton()}</header>
   <div class="pagetitle"><h1>${title}</h1><div class="rule" aria-hidden="true"><i></i></div></div>`;
 
 // ---------- data
@@ -568,7 +574,7 @@ async function checkAdmin() {
 }
 S.admins = []; S.vols = [];
 // Status marks next to a name: founder, team, volunteer, first-229 knight.
-const marks = (o) => (o.title === 'Founder' ? ' <span class="kn" title="Founder">✦</span>' : '') + (o.team ? ' <span class="kn" title="Jamoa">◆</span>' : '') + (o.role === 'volunteer' ? ' <span class="kn" title="Volontyor">✧</span>' : '') + (o.role === 'leader' ? ` <span class="kn ld" title="${esc(o.position || 'Yetakchi')}">◇</span>` : '') + (o.knight_no ? ` <span class="kn" title="Birinchi ritsar #${o.knight_no}">♞</span>` : '');
+const marks = (o) => (o.title === 'Founder' ? ' <span class="kn" title="Founder">✦</span>' : '') + (o.team ? ' <span class="kn" title="Jamoa">◆</span>' : '') + (o.role === 'volunteer' ? ' <span class="kn" title="Volontyor">✧</span>' : '') + (o.role === 'leader' ? ` <span class="kn ld" title="${esc(o.position || 'Yetakchi')}">◇</span>` : '') + (o.knight_no ? (UV ? ` <span class="kn" title="Tasdiqlangan talaba">✓</span>` : ` <span class="kn" title="Birinchi ritsar #${o.knight_no}">♞</span>`) : '');
 const VLADDER = [['Volontyor', 0], ['Yordamchi', 10], ['Fidoyi', 25], ['Xizmat ustasi', 50]];
 const fmtDate = (iso) => { const d = new Date(iso); return `${d.getDate()}-${MONTHS[d.getMonth()]}`; };
 function serviceBox(sum, entries, canEdit, title) {
@@ -603,6 +609,8 @@ function viewOvoz() {
     : `<div class="glass empty"><b>${S.kind === 'savol' ? 'Hali savol yo‘q' : 'Bu yerda hali post yo‘q'}</b>Birinchi bo‘lib yozing: pastdagi <b style="display:inline;color:var(--gold-hi)">+</b> tugmasini bosing.</div>`;
   else list = S.problems.map(problemCard).join('');
   return head('Talabalar lentasi', '<button class="iconbtn" data-act="onboard" aria-label="Platforma qanday ishlaydi?" style="font-family:var(--crest);font-weight:700;font-size:18px">?</button>') + offlineNote() + `
+  ${UV ? `<div class="scope" role="group" aria-label="Davra"><button data-scope="mine" aria-pressed="${S.scope !== 'all'}">Mening univerim</button><button data-scope="all" aria-pressed="${S.scope === 'all'}">Barcha univerlar</button></div>` : ''}
+  ${UV && S.scope === 'all' ? '<div class="glass empty"><b>Universitetlararo Davra tez orada</b>Hozircha UniVoice faqat Millat Umidi’da. Boshqa universitetlar qo‘shilganda ularning postlari ham shu yerda chiqadi.</div>' : ''}
   ${homeEvents()}
   ${S.kind === 'savol' ? '<div class="small">Oddiy savollar (kontrakt, jadval, hujjatlar) shu yerda — ular muammolar lentasini to‘ldirib yubormaydi.</div>' : ''}
   <div class="kinds" role="group" aria-label="Post turi">${kinds.map(([k, l]) => `<button class="chip" data-kind="${k}" aria-pressed="${S.kind === k}">${l}</button>`).join('')}</div>
@@ -1185,13 +1193,13 @@ function levelBox() {
   const pct = sc.next_at ? Math.round((sc.points - sc.prev_at) / (sc.next_at - sc.prev_at) * 100) : 100;
   const knightsLeft = Math.max(0, (S.knightLimit || 229) - (S.knights || 0));
   return `<section class="glass box" aria-label="Daraja">
-    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h3>${esc(sc.level)}</h3><span class="small" style="font-variant-numeric:tabular-nums">${sc.points} ball</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h3>${esc(LV(sc.level))}</h3><span class="small" style="font-variant-numeric:tabular-nums">${sc.points} ball</span></div>
     <div class="bar" role="img" aria-label="${pct}%"><i style="width:${pct}%"></i></div>
-    <div class="small">${S.me && S.me.title === 'Founder' ? '✦ Siz — Founder. Ballar jamoa a’zolari uchun.' : ''}${S.me && S.me.title === 'Founder' ? '' : sc.next_level ? `«${esc(sc.next_level)}» darajasigacha ${sc.next_at - sc.points} ball qoldi` : 'Eng yuqori daraja — siz Qora ritsarsiz ♞'}</div>
+    <div class="small">${S.me && S.me.title === 'Founder' ? '✦ Siz — Founder. Ballar jamoa a’zolari uchun.' : ''}${S.me && S.me.title === 'Founder' ? '' : sc.next_level ? `«${esc(LV(sc.next_level))}» darajasigacha ${sc.next_at - sc.points} ball qoldi` : (UV ? 'Eng yuqori daraja — siz Lidersiz' : 'Eng yuqori daraja — siz Qora ritsarsiz ♞')}</div>
     <details class="how"><summary>Ball qanday yig‘iladi?</summary><div>
-      <div class="ladder"><span${sc.level_index >= 0 ? ' class="on"' : ''}>Navkar</span><i></i><span${sc.level_index >= 1 ? ' class="on"' : ''}>Ritsar · 100</span><i></i><span${sc.level_index >= 2 ? ' class="on"' : ''}>Qora ritsar · 300</span></div>
+      <div class="ladder"><span${sc.level_index >= 0 ? ' class="on"' : ''}>${LV('Navkar')}</span><i></i><span${sc.level_index >= 1 ? ' class="on"' : ''}>${LV('Ritsar')} · 100</span><i></i><span${sc.level_index >= 2 ? ' class="on"' : ''}>${LV('Qora ritsar')} · 300</span></div>
       <div class="small">Post — 10 ball · boshqalardan ovoz — 2 ball · profilini to‘ldirgan taklif qilingan do‘st — 15 ball</div></div></details>
-    ${S.me && !S.me.knight_no && knightsLeft > 0 ? `<div class="small" style="color:var(--gold-hi)">♞ «Birinchi ritsar» belgisi: ${knightsLeft} ta joy qoldi. Shart: profilni to‘ldirish (yo‘nalish + qiziqish) va <a href="https://t.me/blackknightsp" style="color:inherit">@blackknightsp</a> kanaliga obuna bo‘lish.</div>` : ''}
+    ${!UV && S.me && !S.me.knight_no && knightsLeft > 0 ? `<div class="small" style="color:var(--gold-hi)">♞ «Birinchi ritsar» belgisi: ${knightsLeft} ta joy qoldi. Shart: profilni to‘ldirish (yo‘nalish + qiziqish) va <a href="https://t.me/blackknightsp" style="color:inherit">@blackknightsp</a> kanaliga obuna bo‘lish.</div>` : ''}
   </section>`;
 }
 function inviteBox() {
@@ -1227,7 +1235,7 @@ function viewProfil() {
     ${S.team ? '<span class="pill knpill">◆ Jamoa</span>' : ''}
     ${me.role === 'volunteer' ? '<span class="pill knpill">✧ Volontyor</span>' : ''}
     ${me.role === 'leader' ? `<span class="pill ldpill">◇ ${esc(me.position || 'Yetakchi')}</span>` : ''}
-    ${me.knight_no ? `<span class="pill knpill">♞ Birinchi ritsar #${me.knight_no}</span>` : ''}
+    ${me.knight_no ? (UV ? '<span class="pill knpill">✓ Tasdiqlangan talaba</span>' : `<span class="pill knpill">♞ Birinchi ritsar #${me.knight_no}</span>`) : ''}
     <div class="small">${esc([me.major, me.year && me.year + '-kurs'].filter(Boolean).join(' · ') || 'Yo‘nalish ko‘rsatilmagan')}</div>
     ${interests ? `<div class="chips">${interests}</div>` : ''}
     <div class="nums"><div><b>${ms.problems}</b><span>murojaat</span></div><div><b>${ms.votes}</b><span>ovoz</span></div><div><b>${ms.events}</b><span>tadbir</span></div></div>
@@ -1263,7 +1271,7 @@ function viewJamoa() {
   if (!D) return head('Jamoa') + '<div class="glass empty">Yuklanmoqda…</div>';
   const open = D.positions.filter((p) => p.open && !p.holder).length;
   return head('Jamoa') + offlineNote() + `
-  <section class="glass box"><h3>BlackKnight jamoasi</h3>
+  <section class="glass box"><h3>${BRAND} jamoasi</h3>
     <div class="small">${D.positions.length} lavozim · <b style="color:var(--gold-hi)">${open} ta vakansiya ochiq</b>. Lavozimni bosing — vazifasi, talablari va ariza formasi ochiladi. Ariza faqat <b>♞ Ritsarlar</b> uchun: profil to‘liq va klub kanaliga obuna.</div>
     ${isAdmin ? '<a class="btn ghost" href="admin.html#vacancy" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Lavozim va arizalarni boshqarish</a>' : ''}</section>
   ${Object.keys(D.blocks).map((b) => { const items = D.positions.filter((p) => p.block === b); return `
@@ -1277,8 +1285,8 @@ function applyBlock(p) {
   if (!p.open) return 'Bu vakansiya hozircha yopiq.';
   if (p.my_status) return 'Bu lavozimga ariza topshirgansiz. Javob botga keladi.';
   if (!TG_INIT) return 'Ariza faqat Telegram ichida topshiriladi.';
-  if (D.my_knight && !D.my_knight.filled) return 'Ariza faqat Ritsarlar uchun. Avval profilingizni to‘ldiring: yo‘nalish va qiziqishlar.';
-  if (D.my_knight && !D.my_knight.subscribed) return 'Ariza faqat Ritsarlar uchun. Klub kanaliga obuna bo‘ling, keyin bu oynani qayta oching.';
+  if (D.my_knight && !D.my_knight.filled) return (UV ? 'Ariza faqat tasdiqlangan talabalar uchun.' : 'Ariza faqat Ritsarlar uchun.') + ' Avval profilingizni to‘ldiring: yo‘nalish va qiziqishlar.';
+  if (D.my_knight && !D.my_knight.subscribed) return UV ? 'Ariza faqat tasdiqlangan talabalar uchun. Tez orada tasdiqlash ochiladi.' : 'Ariza faqat Ritsarlar uchun. Klub kanaliga obuna bo‘ling, keyin bu oynani qayta oching.';
   if (D.my_pos) return 'Siz allaqachon Kengash a’zosisiz. Bir kishi bitta lavozimni egallaydi.';
   if (p.faculty && D.my_faculty !== p.faculty) return `Bu lavozimga faqat ${p.faculty} yo‘nalishi talabalari ariza bera oladi.`;
   if (D.positions.filter((x) => x.my_status === 'yangi' || x.my_status === 'suhbat').length >= 2) return 'Bir vaqtda ko‘pi bilan 2 ta faol ariza bo‘ladi. Avvalgilariga javobni kuting.';
@@ -1737,7 +1745,7 @@ async function certificate() {
   const gold = x.createLinearGradient(0, 0, W, 0); gold.addColorStop(0, '#9c7a3c'); gold.addColorStop(0.5, '#f1d48f'); gold.addColorStop(1, '#9c7a3c');
   x.strokeStyle = gold; x.lineWidth = 6; x.strokeRect(50, 50, W - 100, H - 100);
   x.lineWidth = 1.5; x.strokeRect(74, 74, W - 148, H - 148);
-  try { const logo = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = 'logo.jpg'; }); x.drawImage(logo, W / 2 - 80, 120, 160, 160); } catch (e) {}
+  try { const logo = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = LOGO; }); x.drawImage(logo, W / 2 - 80, 120, 160, 160); } catch (e) {}
   x.textAlign = 'center'; x.fillStyle = gold;
   x.font = '600 30px Manrope, sans-serif'; x.fillText(UV ? 'U N I V O I C E' : 'B L A C K   K N I G H T   T E A M', W / 2, 330);
   x.font = '700 92px Georgia, serif'; x.fillText('SERTIFIKAT', W / 2, 450);
@@ -1770,7 +1778,7 @@ function viewKoproq() {
   const rows = [
     ['klublar', '🏛', 'Klublar', 'Shaxmat, kitobxonlar va boshqa klublar · +5 ball'],
     ['volontyor', '🤝', 'Volontyorlik', S.me && S.service && S.service.hours ? `${S.service.hours} soat · ${S.service.level}` : 'Vazifalar, soatlar, sertifikat'],
-    ['market', '🛒', 'Market', 'Talabalar o‘zaro savdosi · Ritsarlar uchun'],
+    ['market', '🛒', 'Market', UV ? 'Talabalar o‘zaro savdosi' : 'Talabalar o‘zaro savdosi · Ritsarlar uchun'],
     ['jamoa', '🛡', 'Jamoa va vakansiyalar', 'Lavozimlar, ariza topshirish'],
   ];
   if (S.head) rows.push(['bolim', '🎖', 'Mening bo‘limim', S.head.open ? `${S.head.open} ta yangi murojaat` : 'Yangi murojaat yo‘q']);
@@ -1779,7 +1787,7 @@ function viewKoproq() {
     <button class="tm-row" data-kind="savol" data-go="faq"><span class="tm-ico" aria-hidden="true">❔</span><span class="tm-t"><b>FAQ · Savollar</b><span>Kontrakt, jadval, hujjatlar bo‘yicha savollar</span></span><span aria-hidden="true">›</span></button>
   </section>
   <section class="glass tm-list">
-    <button class="tm-row" data-act="onboard"><span class="tm-ico" aria-hidden="true">♞</span><span class="tm-t"><b>Platforma qanday ishlaydi?</b><span>Muammo → ovoz → javob</span></span><span aria-hidden="true">›</span></button>
+    <button class="tm-row" data-act="onboard"><span class="tm-ico" aria-hidden="true">${UV ? '?' : '♞'}</span><span class="tm-t"><b>Platforma qanday ishlaydi?</b><span>Muammo → ovoz → javob</span></span><span aria-hidden="true">›</span></button>
     ${WEB_LOGIN ? (UV_TOKEN ? '<button class="tm-row" data-act="logout"><span class="tm-ico" aria-hidden="true">↩</span><span class="tm-t"><b>Chiqish</b><span>Bu qurilmada hisobdan chiqish</span></span><span aria-hidden="true">›</span></button>' : '<button class="tm-row" data-act="login"><span class="tm-ico" aria-hidden="true">➜</span><span class="tm-t"><b>Telegram orqali kirish</b><span>Yozish va ovoz berish uchun</span></span><span aria-hidden="true">›</span></button>') : ''}
     ${UV ? '' : `<button class="tm-row themebtn-row" data-act="theme"><span class="tm-ico" aria-hidden="true">${light ? '☾' : '☀'}</span><span class="tm-t"><b>${light ? 'Kechki rejim' : 'Kunduzgi rejim'}</b><span>Ilova rangini almashtirish</span></span><span aria-hidden="true">›</span></button>`}
   </section>`;
@@ -1874,13 +1882,13 @@ function profileSheet(required) {
   const IDEAS = ['Startaplar', 'Marketing', 'Dasturlash', 'Dizayn', 'Ingliz tili', 'Sport', 'Kitob', 'Moliya', 'Fotografiya', 'Musiqa'];
   const all = Array.from(new Set([...IDEAS, ...sel]));
   openSheet(sheetTop(required ? 'Xush kelibsiz!' : 'Profil', !required) + `
-    ${required ? '<div class="small">BlackKnight Club platformasi. Ovoz berish va murojaat yozish uchun ismingizni kiriting.</div>' : ''}
+    ${required ? '<div class="small">' + BRAND + ' platformasi. Ovoz berish va murojaat yozish uchun ismingizni kiriting.</div>' : ''}
     <form id="pf" style="display:flex;flex-direction:column;gap:14px" novalidate>
       <label class="field">Ism<input id="pf-name" maxlength="60" autocomplete="name" value="${esc(me.name || tgName)}" required></label>
       <div class="two"><label class="field">Yo‘nalish<select id="pf-major-sel">${['', ...MAJORS, 'Boshqa'].map((m) => `<option value="${esc(m)}" ${(m === majorSel) ? 'selected' : ''}>${m ? esc(m) : '— tanlang —'}</option>`).join('')}</select>
         <input id="pf-major" maxlength="80" placeholder="Yo‘nalishingizni yozing" value="${esc(majorSel === 'Boshqa' ? me.major || '' : '')}" ${majorSel === 'Boshqa' ? '' : 'hidden'} style="margin-top:6px"></label>
       <label class="field">Kurs<select id="pf-year">${['', '1', '2', '3', '4', 'Magistratura'].map((y) => `<option value="${esc(y)}" ${String(me.year || '') === y ? 'selected' : ''}>${y ? (/^\d$/.test(y) ? y + '-kurs' : y) : '— tanlang —'}</option>`).join('')}${me.year && !['1', '2', '3', '4', 'Magistratura'].includes(String(me.year)) ? `<option value="${esc(me.year)}" selected>${esc(me.year)}</option>` : ''}</select></label></div>
-      <div class="small" style="margin-top:-6px">♞ Ritsarlik uchun yo‘nalish va kurs yetarli. Qolgani — ixtiyoriy.</div>
+      <div class="small" style="margin-top:-6px">${UV ? 'Yo‘nalish va kurs yetarli.' : '♞ Ritsarlik uchun yo‘nalish va kurs yetarli.'} Qolgani — ixtiyoriy.</div>
       <div class="field">Qiziqishlar <span class="small">(ixtiyoriy)</span><div class="chips" id="pf-int">${all.map((t) => `<button type="button" class="chip" aria-pressed="${sel.has(t)}">${esc(t)}</button>`).join('')}</div></div>
       <div class="two"><label class="field">O‘rgataman<input id="pf-teach" maxlength="80" placeholder="No-code dasturlar" value="${esc(me.teach || '')}"></label>
       <label class="field">O‘rganaman<input id="pf-learn" maxlength="80" placeholder="Ingliz tili" value="${esc(me.learn || '')}"></label></div>
@@ -1905,7 +1913,7 @@ function profileSheet(required) {
         const r = await api('/api/me', { method: 'PUT', body: { uid, name, major: msel === 'Boshqa' ? $('#pf-major', el).value : msel, year: $('#pf-year', el).value,
           interests: [...el.querySelectorAll('#pf-int [aria-pressed="true"]')].map((b) => b.textContent), teach: $('#pf-teach', el).value, learn: $('#pf-learn', el).value, contact: (el.querySelector('#pf-contact [aria-pressed="true"]') || {}).dataset?.c || 'request' } });
         S.me = r.user; closeSheet();
-        toast(r.knight === 'awarded' ? `♞ Tabriklaymiz! Siz Birinchi ritsar #${r.user.knight_no}` : r.knight === 'not-subscribed' ? 'Saqlandi. Nishon uchun @blackknightsp kanaliga obuna bo‘ling' : r.knight === 'incomplete' ? 'Saqlandi. Nishon uchun yo‘nalish va kursni ham tanlang' : 'Profil saqlandi'); await Promise.all([loadMe(), loadMatches()]); render();
+        toast(r.knight === 'awarded' ? `♞ Tabriklaymiz! Siz Birinchi ritsar #${r.user.knight_no}` : r.knight === 'not-subscribed' ? (UV ? 'Saqlandi' : 'Saqlandi. Nishon uchun @blackknightsp kanaliga obuna bo‘ling') : r.knight === 'incomplete' ? 'Saqlandi. Nishon uchun yo‘nalish va kursni ham tanlang' : 'Profil saqlandi'); await Promise.all([loadMe(), loadMatches()]); render();
         if (pendingAction) { const a = pendingAction; pendingAction = null; a(); }
       } catch (err) { $('#pf-err', el).textContent = err.message; btn.disabled = false; }
     });
@@ -1927,7 +1935,7 @@ function welcomeSheet() {
     <div class="why">
       <div class="w"><b>1</b><div><h3>Ovozingiz eshitiladi</h3><p>Kampusdagi muammoni yozing — xohlasangiz anonim. Ko‘p ovoz to‘plagan muammoni ${BRAND} jamoasi ma’muriyatga olib chiqadi. Holati o‘zgarsa, bot sizga xabar beradi.</p></div></div>
       <div class="w"><b>2</b><div><h3>Kerakli odamni topasiz</h3><p>Kim Python biladi, kim dizayn qiladi, kim ingliz tilida yordam beradi — «Odamlar»da qidiring. O‘zingiz nimani o‘rgata olishingizni yozsangiz, sizni ham topishadi.</p></div></div>
-      <div class="w"><b>3</b><div><h3>Ritsarga aylanasiz</h3><p>Har bir post, ovoz va taklif qilgan do‘stingiz uchun ball: Navkar → Ritsar → Qora ritsar.${left ? ` Profilini to‘ldirgan va kanalga obuna bo‘lganlarga — «Birinchi ritsar» nishoni, ${left} ta joy qoldi.` : ''}</p></div></div>
+      <div class="w"><b>3</b><div><h3>${UV ? 'Ball yig‘asiz' : 'Ritsarga aylanasiz'}</h3><p>Har bir post, ovoz va taklif qilgan do‘stingiz uchun ball: ${LV('Navkar')} → ${LV('Ritsar')} → ${LV('Qora ritsar')}.${left && !UV ? ` Profilini to‘ldirgan va kanalga obuna bo‘lganlarga — «Birinchi ritsar» nishoni, ${left} ta joy qoldi.` : ''}</p></div></div>
     </div>
     <div class="label" style="margin:4px 0 0">Boshlash — 1 daqiqa</div>
     <ol class="steps"><li>Profilingizni to‘ldiring: yo‘nalish, qiziqishlar, nimani o‘rgatasiz</li><li>Lentadagi muammolarga ovoz bering yoki o‘zingiznikini yozing</li></ol>
@@ -1958,15 +1966,15 @@ function tgWidget(box) {
 function loginSheet() {
   openSheet(sheetTop('Kirish') + `<p style="margin:0;font-size:15px;line-height:1.55;color:var(--muted)">Murojaat yozish, ovoz berish va klublarga qo‘shilish uchun Telegram orqali kiring. Parol kerak emas — bir bosishda.</p>
     <div id="tgw" style="display:flex;justify-content:center;min-height:48px"></div>
-    <div class="small" style="text-align:center;font-size:12.5px">Telegram'dagi botimizdagi profilingiz, ballaringiz va Ritsar unvoningiz saqlanib qoladi.</div>`, (el) => tgWidget($('#tgw', el)));
+    <div class="small" style="text-align:center;font-size:12.5px">Telegram'dagi botimizdagi profilingiz, ballaringiz va unvoningiz saqlanib qoladi.</div>`, (el) => tgWidget($('#tgw', el)));
 }
 function logout() { store.del('uv_token'); store.del('uv_uid'); location.reload(); }
 // The website's front door for visitors who have not signed in yet.
 function loginGate() {
   document.body.classList.add('gate-on');
   $('#app').innerHTML = `<section class="gate">
-    <div class="gate-top"><img src="logo.jpg" alt=""><b>UniVoice</b></div>
-    <img class="gate-art" src="logo.jpg" alt="UniVoice logotipi">
+    <div class="gate-top"><img src="${LOGO}" alt=""><b>UniVoice</b></div>
+    <img class="gate-art" src="${LOGO}" alt="UniVoice logotipi">
     <h1>Universitetning<br>ovozi — sizda</h1>
     <p>Muammoni yozing, ovoz to‘plang, javob oling. Tadbirlar, klublar, volontyorlik va talabalar bozori — barchasi bir joyda.</p>
     <div class="gate-stats" id="gate-stats"></div>
@@ -2073,7 +2081,7 @@ function adminSheet() {
   if (isAdmin) { adminKey = ''; isAdmin = false; store.del('bk_admin'); toast('Admin rejimidan chiqdingiz'); render(); return; }
   openSheet(sheetTop('Admin kirish') + `
     <form id="ad" style="display:flex;flex-direction:column;gap:14px" novalidate>
-      <div class="small">Murojaat holatini o‘zgartirish va tadbir qo‘shish uchun BlackKnight admin kalitini kiriting.</div>
+      <div class="small">Murojaat holatini o‘zgartirish va tadbir qo‘shish uchun ${BRAND} admin kalitini kiriting.</div>
       <label class="field">Admin kaliti<input id="ad-key" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <div class="err" id="ad-err" role="alert"></div>
       <button class="primary" type="submit">Kirish</button>
@@ -2092,6 +2100,7 @@ function adminSheet() {
 document.addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t || t.closest('.sheet')) return;
   const d = t.dataset;
+  if (d.scope) { S.scope = d.scope; render(); return; }
   if (d.tab) { S.tab = d.tab; render(); window.scrollTo(0, 0); refresh(); if (d.tab === 'market' && !store.get('bk_mk_intro')) marketIntro(); return; }
   if (d.kind !== undefined && t.closest('.kinds')) { S.kind = d.kind; if (S.ptab === 'done' && S.kind && S.kind !== 'muammo') S.ptab = 'top'; S.problems = null; render(); await loadProblems(); render(); return; }
   if (d.ptab) { S.ptab = d.ptab; S.problems = null; render(); await loadProblems(); render(); return; }
