@@ -36,9 +36,9 @@ let dbDownUntil = 0;
 const dbDownErr = (e) => /quota|exceeded|db unreachable|fetch failed/i.test(String(e && e.message));
 const notified = new Map();
 async function maintenanceReply(upd) {
-  const chan = (CHANNEL || '@blackknightsp').replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '');
-  const text = '🛠 <b>Black Knight hozir texnik yangilanishda.</b>\n\nPlatforma tez orada qaytadi — profilingiz, ovozlaringiz va Ritsar unvoningiz saqlangan.\n\nYangiliklar kanalimizda 👇';
-  const kb = { inline_keyboard: [[{ text: '📣 Kanalga o‘tish', url: `https://t.me/${chan}` }]] };
+  const chan = CHANNEL.replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '');
+  const text = '🛠 <b>UniVoice hozir texnik yangilanishda.</b>\n\nPlatforma tez orada qaytadi — profilingiz, ovozlaringiz va Ritsar unvoningiz saqlangan.\n\nYangiliklar kanalimizda 👇';
+  const kb = chan ? { inline_keyboard: [[{ text: '📣 Kanalga o‘tish', url: `https://t.me/${chan}` }]] } : undefined;
   const cb = upd.callback_query;
   if (cb) return tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Platforma texnik yangilanishda — tez orada qaytamiz.', show_alert: true }).catch(() => {});
   const msg = upd.message;
@@ -77,15 +77,31 @@ async function userExists(uid) {
 }
 
 // ---- Telegram
-const BOT_TOKEN = process.env.BOT_TOKEN || '';
-const WEBAPP_URL = process.env.WEBAPP_URL || '';
+// Bot move (2026-12): env BOT_TOKEN is the OLD bot (@blackknightsp_bot). When settings 'bot_token' holds the new
+// bot's token (kept only in the database, never in git), that bot becomes the main one and the old bot only
+// points people to it. settings 'webapp_url' overrides the Mini App URL.
+const OLD_TOKEN = process.env.BOT_TOKEN || '';
+let BOT_TOKEN = OLD_TOKEN;
+let WEBAPP_URL = process.env.WEBAPP_URL || '';
+let BOT_USERNAME = 'blackknightsp_bot';
+const hookSecret = (t) => (t ? createHash('sha256').update('bk-hook:' + t).digest('hex').slice(0, 48) : '');
+let botsAt = 0;
+async function loadBots() {
+  if (Date.now() - botsAt < 60000) return;
+  botsAt = Date.now();
+  const rows = (await q("SELECT key, value FROM settings WHERE key IN ('bot_token','bot_username','webapp_url')").catch(() => ({ rows: [] }))).rows;
+  const g = (k) => { const r = rows.find((x) => x.key === k); return r && r.value ? r.value.trim() : ''; };
+  if (g('bot_token')) BOT_TOKEN = g('bot_token');
+  if (g('bot_username')) BOT_USERNAME = g('bot_username');
+  if (g('webapp_url')) WEBAPP_URL = g('webapp_url');
+}
+const moved = () => BOT_TOKEN !== OLD_TOKEN;
 const SELF_URL = 'https://br-steep-haze-b9tabbet-api.compute.c-7.eu-central-1.aws.neon.tech';
-const WEBHOOK_SECRET = BOT_TOKEN ? createHash('sha256').update('bk-hook:' + BOT_TOKEN).digest('hex').slice(0, 48) : '';
 
 // ---- Website login (univoice.uz): Telegram Login Widget → signed session token.
 // The widget's hash uses sha256(bot token) as the key (Telegram spec); tokens last 30 days.
 const SESSION_DAYS = 30;
-const sessionKey = () => createHash('sha256').update('uv-session:' + BOT_TOKEN).digest();
+const sessionKey = () => createHash('sha256').update('uv-session:' + (OLD_TOKEN || BOT_TOKEN)).digest();
 function loginWidgetUser(d) {
   if (!BOT_TOKEN || !d || typeof d !== 'object' || !d.hash || !d.id) return null;
   const check = Object.keys(d).filter((k) => k !== 'hash' && d[k] !== undefined && d[k] !== null).sort().map((k) => `${k}=${d[k]}`).join('\n');
@@ -114,6 +130,9 @@ function sessionUser(tok) {
 
 // Validates Telegram Mini App initData (HMAC per Telegram spec); returns the Telegram user or null.
 function tgUser(initData) {
+  return tgUserWith(initData, BOT_TOKEN) || (moved() ? tgUserWith(initData, OLD_TOKEN) : null);
+}
+function tgUserWith(initData, BOT_TOKEN) {
   if (!BOT_TOKEN || !initData) return null;
   try {
     const params = new URLSearchParams(initData);
@@ -130,14 +149,14 @@ function tgUser(initData) {
   } catch { return null; }
 }
 
-async function tg(method, payload) {
-  const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+async function tg(method, payload, token) {
+  const r = await fetch(`https://api.telegram.org/bot${token || BOT_TOKEN}/${method}`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
   });
   return r.json();
 }
 
-const START_TEXT = `Assalomu alaykum! Bu — BlackKnight, Millat Umidi talabalari platformasi.
+const START_TEXT = `Assalomu alaykum! Bu — UniVoice, Millat Umidi talabalari platformasi.
 
 📝 Muammoni yozing — ovoz to‘plasa, ma’muriyatga olib chiqamiz
 🤝 Kerakli odamni toping, bilim almashing
@@ -171,7 +190,7 @@ async function answerRequest(id, targetUid, accept) {
     const send = (toId, other, head) => {
       const first = firstName(other.name);
       const kb = [[{ text: `✉️ ${first}ga yozish`, url: dmLink(other) }]];
-      if (WEBAPP_URL) kb.push([{ text: 'Black Knight’ni ochish', web_app: { url: WEBAPP_URL } }]);
+      if (WEBAPP_URL) kb.push([{ text: 'UniVoice’ni ochish', web_app: { url: WEBAPP_URL } }]);
       return tg('sendMessage', { chat_id: toId.slice(2), parse_mode: 'HTML',
         text: `${head}\n\nPastdagi tugma orqali yozishingiz mumkin. Kontakt ilovada Profil → «Tanishlarim» bo‘limida ham turadi.`,
         reply_markup: { inline_keyboard: kb } }).catch(() => {});
@@ -184,15 +203,14 @@ async function answerRequest(id, targetUid, accept) {
 }
 
 // The club channel; settings 'channel' overrides the env value so a rename needs no redeploy.
-let CHANNEL = process.env.CHANNEL || '';
+let CHANNEL = '';
 let channelAt = 0;
 async function loadChannel() {
   if (Date.now() - channelAt < 60000) return;
   channelAt = Date.now();
   const r = (await q("SELECT value FROM settings WHERE key='channel'").catch(() => ({ rows: [] }))).rows[0];
-  if (r && r.value) CHANNEL = r.value.trim();
+  CHANNEL = r && r.value ? r.value.trim() : '';
 }
-const BOT_USERNAME = 'blackknightsp_bot';
 const KNIGHT_LIMIT = 229;
 const MILESTONES = [5, 10, 25, 50, 100, 200];
 // Problem ladder: 15 votes → "Ko‘rib chiqilmoqda" (team answers within 24h), 100 votes → taken to the dekanat.
@@ -247,13 +265,13 @@ async function tryAwardKnight(uid) {
       WHERE id=$1 AND knight_no IS NULL AND (SELECT count(*) FROM users WHERE knight_no IS NOT NULL) < ${KNIGHT_LIMIT}
       RETURNING knight_no`, [uid]);
     if (!r.rowCount) return 'full';
-    const award = `♞ <b>Tabriklaymiz!</b> Siz Black Knight'ning <b>Birinchi ritsari #${r.rows[0].knight_no}</b> bo‘ldingiz (${KNIGHT_LIMIT} tadan).\n\nOltin belgi endi profilingiz va postlaringizda ko‘rinadi.`;
+    const award = `♞ <b>Tabriklaymiz!</b> Siz UniVoice'ning <b>Birinchi ritsari #${r.rows[0].knight_no}</b> bo‘ldingiz (${KNIGHT_LIMIT} tadan).\n\nOltin belgi endi profilingiz va postlaringizda ko‘rinadi.`;
     // Ritsars may apply to the team: fold the vacancy hint into the same message (no separate promo).
     const vac = (await vacState().catch(() => 'off')) === 'on' ? await vacOpen().catch(() => []) : [];
     if (vac.length && WEBAPP_URL) {
       const t = await tg('sendMessage', { chat_id: uid.slice(2), parse_mode: 'HTML',
         text: award + `\n\n🎖 Endi jamoaga ariza bera olasiz: ${vac.length} ta o‘rin ochiq.`,
-        reply_markup: { inline_keyboard: [[{ text: '♞ Jamoa — ariza berish', web_app: { url: WEBAPP_URL.replace(/[?#].*$/, '') + '?open=jamoa' } }], [{ text: 'Black Knight’ni ochish', web_app: { url: WEBAPP_URL } }]] } }).catch(() => null);
+        reply_markup: { inline_keyboard: [[{ text: '♞ Jamoa — ariza berish', web_app: { url: WEBAPP_URL.replace(/[?#].*$/, '') + '?open=jamoa' } }], [{ text: 'UniVoice’ni ochish', web_app: { url: WEBAPP_URL } }]] } }).catch(() => null);
       if (t && t.ok) await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,true) ON CONFLICT DO NOTHING RETURNING 1 x', [uid, VAC_KIND]).catch(() => {});
       else await notify(uid, award);
     } else await notify(uid, award);
@@ -276,11 +294,11 @@ async function serviceOf(uid) {
   return { hours: s.hours, entries: s.entries, events: s.events, ...vlevel(s.hours) };
 }
 
-const openKb = () => (WEBAPP_URL ? { inline_keyboard: [[{ text: 'Black Knight’ni ochish', web_app: { url: WEBAPP_URL } }]] } : undefined);
+const openKb = () => (WEBAPP_URL ? { inline_keyboard: [[{ text: 'UniVoice’ni ochish', web_app: { url: WEBAPP_URL } }]] } : undefined);
 // /start keyboard: open the app + subscribe to the club channel.
 const startKb = () => {
   const kb = [];
-  if (WEBAPP_URL) kb.push([{ text: 'Black Knight’ni ochish', web_app: { url: WEBAPP_URL } }]);
+  if (WEBAPP_URL) kb.push([{ text: 'UniVoice’ni ochish', web_app: { url: WEBAPP_URL } }]);
   if (CHANNEL) kb.push([{ text: '📢 Kanalga obuna bo‘lish', url: 'https://t.me/' + CHANNEL.replace(/^@/, '') }]);
   return kb.length ? { inline_keyboard: kb } : undefined;
 };
@@ -340,7 +358,7 @@ async function announceEvent(eventId, to) {
   const kind = 'event_' + eventId;
   const key = 'event_video_' + eventId;
   const kb = { inline_keyboard: [[{ text: '✅ Qatnashaman', callback_data: 'ev:' + eventId }]] };
-  if (WEBAPP_URL) kb.inline_keyboard.push([{ text: 'Black Knight’ni ochish', web_app: { url: WEBAPP_URL } }]);
+  if (WEBAPP_URL) kb.inline_keyboard.push([{ text: 'UniVoice’ni ochish', web_app: { url: WEBAPP_URL } }]);
   const custom = (await q('SELECT value FROM settings WHERE key=$1', ['event_caption_' + eventId])).rows[0];
   const caption = custom ? custom.value : eventCaption(e);
   const srcRow = (await q('SELECT value FROM settings WHERE key=$1', ['event_video_src_' + eventId])).rows[0];
@@ -442,7 +460,7 @@ async function liveEvent(eventId) {
 const PROMOS = {
   market1: { file: 'market_promo.mp4', btn: '🛒 Market’ni ochish', caption: `🛒 <b>MARKET ochildi — talabadan talabaga!</b>
 
-Darsligingiz chang bosib yotibdimi? Kerakli kitobingiz boshqa talabada bordir? Endi Black Knight ilovasida ularni bir-biringizga sotishingiz yoki bepul berishingiz mumkin.
+Darsligingiz chang bosib yotibdimi? Kerakli kitobingiz boshqa talabada bordir? Endi UniVoice ilovasida ularni bir-biringizga sotishingiz yoki bepul berishingiz mumkin.
 
 📚 Kitoblar · Darsliklar · Kanselyariya · Sport
 
@@ -456,7 +474,7 @@ Bu do‘kon emas — talabalarning bir-biriga yordami 🤝
 
 👇 Pastdagi tugma orqali Market’ni oching
 
-<b>Black Knight Team</b> ♞` },
+<b>UniVoice jamoasi</b> ♞` },
 };
 async function promoJob(key) {
   const pr = PROMOS[key];
@@ -557,8 +575,7 @@ async function attendanceCallback(cb, eventId, status) {
     reply = '✅ Kelganingizdan xursandmiz! Rasm va videolarni guruhga tashlang — xotira bo‘lib qolsin 📸';
     if (e.link) kb = { inline_keyboard: [[{ text: '👥 Guruhga o‘tish', url: e.link }]] };
   } else if (status === 'u') {
-    reply = '📣 Tushunarli, rahmat! Keyingi tadbirlarni o‘tkazib yubormaslik uchun kanalimizga obuna bo‘ling 👇';
-    kb = { inline_keyboard: [[{ text: '📢 @blackknightsp', url: 'https://t.me/blackknightsp' }]] };
+    reply = '📣 Tushunarli, rahmat! Keyingi tadbirlar haqida shu bot orqali xabar beramiz.';
   } else {
     reply = '🤝 Hechqisi yo‘q — keyingi tadbirda albatta kutamiz!';
   }
@@ -613,7 +630,7 @@ async function chatMemberUpdate(m) {
   await q(`INSERT INTO settings (key, value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value=$2, updated_at=now() RETURNING 1 x`,
     ['chat_' + chat.id, JSON.stringify({ title: chat.title, type: chat.type, status: st })]);
   if (st === 'administrator' && /volont|волонт/i.test(chat.title || '')) {
-    const r = await tg('createChatInviteLink', { chat_id: chat.id, name: 'Black Knight bot' }).catch(() => null);
+    const r = await tg('createChatInviteLink', { chat_id: chat.id, name: 'UniVoice bot' }).catch(() => null);
     const link = r && r.ok && r.result.invite_link;
     if (link) {
       await q(`INSERT INTO settings (key, value) VALUES ('volunteer_link',$1) ON CONFLICT (key) DO UPDATE SET value=$1, updated_at=now() RETURNING 1 x`, [link]);
@@ -623,7 +640,7 @@ async function chatMemberUpdate(m) {
 }
 
 async function tgWebhook(req) {
-  if (req.headers.get('x-telegram-bot-api-secret-token') !== WEBHOOK_SECRET) return bad('forbidden', 403);
+  if (req.headers.get('x-telegram-bot-api-secret-token') !== hookSecret(BOT_TOKEN)) return bad('forbidden', 403);
   const upd = await req.json().catch(() => ({}));
   const cb = upd.callback_query;
   if (cb && typeof cb.data === 'string' && cb.data.startsWith('at:')) {
@@ -712,7 +729,7 @@ async function tgWebhook(req) {
       await q('INSERT INTO users (id, name, username) VALUES ($1,$2,$3) ON CONFLICT (id) DO NOTHING RETURNING 1 x', [me, nm, msg.from.username ? String(msg.from.username).toLowerCase().slice(0, 40) : null]);
       const custom = (await q('SELECT value FROM settings WHERE key=$1', ['event_caption_' + e.id])).rows[0];
       const kb = { inline_keyboard: [[{ text: '✅ Qatnashaman', callback_data: 'ev:' + e.id }]] };
-      if (WEBAPP_URL) kb.inline_keyboard.push([{ text: 'Black Knight’ni ochish', web_app: { url: WEBAPP_URL } }]);
+      if (WEBAPP_URL) kb.inline_keyboard.push([{ text: 'UniVoice’ni ochish', web_app: { url: WEBAPP_URL } }]);
       await tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', text: custom ? custom.value : eventCaption(e), reply_markup: kb });
       return json({ ok: true });
     }
@@ -760,14 +777,59 @@ async function tgWebhook(req) {
   return json({ ok: true });
 }
 
+// ---- Bot move: the old bot answers everything with a button to the new one.
+const MOVE_TEXT = () => `🔔 <b>Biz yangi botga ko‘chdik!</b>\n\nUniVoice endi shu yerda: @${BOT_USERNAME}\n\nProfilingiz, ballaringiz va postlaringiz to‘liq saqlangan — yangi botda «Start»ni bosing, hammasi joyida bo‘ladi.\n\nBu bot tez orada ishlamay qoladi.`;
+const moveKb = (tag) => ({ inline_keyboard: [[{ text: '🚀 Yangi botga o‘tish', url: `https://t.me/${BOT_USERNAME}?start=${tag || 'moved'}` }]] });
+async function oldBotReply(upd) {
+  const cb = upd.callback_query;
+  if (cb) {
+    await tg('answerCallbackQuery', { callback_query_id: cb.id, text: `Bot ko‘chdi: @${BOT_USERNAME}`, show_alert: true }, OLD_TOKEN).catch(() => {});
+    if (cb.message) await tg('sendMessage', { chat_id: cb.message.chat.id, text: MOVE_TEXT(), parse_mode: 'HTML', reply_markup: moveKb() }, OLD_TOKEN).catch(() => {});
+    return;
+  }
+  const msg = upd.message;
+  if (!msg || !msg.chat || msg.chat.type !== 'private') return;
+  await tg('sendMessage', { chat_id: msg.chat.id, text: MOVE_TEXT(), parse_mode: 'HTML', reply_markup: moveKb() }, OLD_TOKEN).catch(() => {});
+}
+// Sends the move notice from the OLD bot to everyone who ever used it. Runs only while settings 'migrate'='armed';
+// 'migrate_to' = one tg id → a single test copy. Resumable: each person gets it once (reminders kind 'move1').
+async function migrateJob() {
+  const armed = (await q("SELECT value FROM settings WHERE key='migrate'")).rows[0];
+  if (!armed || armed.value !== 'armed' || !moved()) return bad('not armed', 403);
+  const to = ((await q("SELECT value FROM settings WHERE key='migrate_to'")).rows[0] || {}).value;
+  const kind = 'move1';
+  let rows;
+  if (to) rows = [{ user_id: to }];
+  else rows = (await q(`SELECT user_id FROM (SELECT user_id FROM bot_starts UNION SELECT id AS user_id FROM users WHERE id LIKE 'tg%') a
+    EXCEPT SELECT user_id FROM reminders WHERE kind=$1`, [kind])).rows;
+  const t0 = Date.now(); let sent = 0, failed = 0;
+  for (const r of rows) {
+    if (Date.now() - t0 > 40000) break;
+    const t = await tg('sendMessage', { chat_id: String(r.user_id).replace(/^tg/, ''), text: MOVE_TEXT(), parse_mode: 'HTML', reply_markup: moveKb('moved') }, OLD_TOKEN).catch(() => null);
+    const ok = !!(t && t.ok); ok ? sent++ : failed++;
+    if (!to) await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, kind, ok]).catch(() => {});
+    await new Promise((res) => setTimeout(res, 60));
+  }
+  if (to) await q("DELETE FROM settings WHERE key IN ('migrate','migrate_to') RETURNING 1 x").catch(() => {});
+  const left = to ? 0 : Math.max(0, rows.length - sent - failed);
+  if (!to && !left) await q("DELETE FROM settings WHERE key='migrate' RETURNING 1 x").catch(() => {});
+  await q('INSERT INTO selftest (result) VALUES ($1) RETURNING 1 x', [JSON.stringify({ migrate: { sent, failed, left, test: !!to } })]).catch(() => {});
+  return json({ sent, failed, left });
+}
+
 async function tgSetup() {
   const out = {};
   out.before = await tg('getWebhookInfo', {});
-  out.webhook = await tg('setWebhook', { url: SELF_URL + '/tg/webhook', secret_token: WEBHOOK_SECRET, allowed_updates: ['message', 'callback_query', 'my_chat_member'] });
+  out.webhook = await tg('setWebhook', { url: SELF_URL + '/tg/webhook', secret_token: hookSecret(BOT_TOKEN), allowed_updates: ['message', 'callback_query', 'my_chat_member'] });
   if (WEBAPP_URL) out.menu = await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Ochish', web_app: { url: WEBAPP_URL } } });
-  out.commands = await tg('setMyCommands', { commands: [{ command: 'start', description: 'Black Knight ilovasini ochish' }, { command: 'qollanma', description: 'Qo‘llanma video' }, { command: 'vazifam', description: 'Lavozimim: vazifa va huquqlar' }] });
+  out.commands = await tg('setMyCommands', { commands: [{ command: 'start', description: 'UniVoice ilovasini ochish' }, { command: 'qollanma', description: 'Qo‘llanma video' }, { command: 'vazifam', description: 'Lavozimim: vazifa va huquqlar' }] });
   out.desc = await tg('setMyShortDescription', { short_description: 'Millat Umidi talabalari ovozi: muammolar, tadbirlar, Skill Swap.' });
   out.me = await tg('getMe', {});
+  if (moved()) {
+    out.old_menu = await tg('setChatMenuButton', { menu_button: { type: 'default' } }, OLD_TOKEN).catch((e) => String(e));
+    out.old_cmds = await tg('setMyCommands', { commands: [{ command: 'start', description: 'Yangi botga o‘tish' }] }, OLD_TOKEN).catch((e) => String(e));
+    out.old_desc = await tg('setMyShortDescription', { short_description: 'Bot ko‘chdi: @' + BOT_USERNAME }, OLD_TOKEN).catch((e) => String(e));
+  }
   try { const r = await fetch(SELF_URL + '/api/health'); out.selfcall = r.status + ' ' + (await r.text()).slice(0, 100); } catch (e) { out.selfcall = 'ERR ' + e.message; }
   await q('INSERT INTO selftest (result) VALUES ($1) RETURNING 1 x', [JSON.stringify({ tgsetup: out })]).catch(() => {});
   return json(out);
@@ -970,7 +1032,7 @@ async function adminRoute(p, m, url, body, uid, tu) {
     if (body.action === 'hide') {
       await q("UPDATE listings SET status='yashirin', updated_at=now() WHERE id=$1 RETURNING 1 x", [id]);
       const why = str(body.reason, 200);
-      await notify(l.seller_id, `⚠️ «${esc(l.title)}» e’loningiz Black Knight jamoasi tomonidan yashirildi.${why ? '\nSabab: ' + esc(why) : ''}`);
+      await notify(l.seller_id, `⚠️ «${esc(l.title)}» e’loningiz UniVoice jamoasi tomonidan yashirildi.${why ? '\nSabab: ' + esc(why) : ''}`);
       return json({ ok: true, status: 'yashirin' });
     }
     return bad('Noto‘g‘ri amal');
@@ -1029,7 +1091,7 @@ async function adminRoute(p, m, url, body, uid, tu) {
   return null;
 }
 
-// ---- BlackKnight jamoasi: positions, vacancies, heads (Konstitutsiya, 2-tahrir)
+// ---- UniVoice jamoasi: positions, vacancies, heads (Konstitutsiya, 2-tahrir)
 // Each muammo category routes to one position; '@fac' means the author's faculty Head.
 const CAT_ROUTE = {
   "O'quv jarayoni": '@fac', 'Ustozlar bilan': '@fac', Infratuzilma: 'dorm', Yotoqxona: 'dorm', 'Oshxona va bufet': 'dorm',
@@ -1102,7 +1164,7 @@ POSITIONS.push(
 );
 const POS = Object.fromEntries(POSITIONS.map((p, i) => [p.id, { ...p, sort: i }]));
 const BLOCKS = { exec: 'Oliy boshqaruv', fac: 'Fakultet yetakchilari', tech: 'Nazorat, tizim va intizom', life: 'Talabalar hayoti', grow: 'Biznes va rivojlanish', mteam: 'Media jamoasi' };
-const TEAM_DUTY = ['Media jamoasi topshiriqlarini kelishilgan muddatda bajarish', 'Haftalik kontent rejasiga qatnashish', 'Ishlarni faqat BlackKnight nomidan, kelishilgan uslubda e’lon qilish', 'Talabalar suratini ularning roziligi bilan ishlatish'];
+const TEAM_DUTY = ['Media jamoasi topshiriqlarini kelishilgan muddatda bajarish', 'Haftalik kontent rejasiga qatnashish', 'Ishlarni faqat UniVoice nomidan, kelishilgan uslubda e’lon qilish', 'Talabalar suratini ularning roziligi bilan ishlatish'];
 const TEAM_RIGHTS = ['✧ jamoa a’zosi belgisi va xizmat daftari (soatlar hisobi)', 'Ishlaringizni o‘z portfoliongizda ko‘rsatish (9-modda)', 'Jamoa tadbirlarida qatnashish', 'Istalgan vaqt xabar berib jamoadan chiqish'];
 const COMMON_DUTY = [
   'Sizga kelgan murojaatni <b>48 soat</b> ichida ko‘rib chiqing: «Qabul qilindi» yoki asosli rad (50-modda).',
@@ -1128,7 +1190,7 @@ function posBrief(pid) {
 }
 function onboardText(pid, name) {
   const p = POS[pid], cats = catsOf(pid);
-  if (p.team) return `✧ <b>Tabriklaymiz, ${esc(firstName(name))}!</b>\nSiz BlackKnight <b>Media jamoasi</b>ga <b>${esc(p.emoji + ' ' + p.title)}</b> sifatida qabul qilindingiz.
+  if (p.team) return `✧ <b>Tabriklaymiz, ${esc(firstName(name))}!</b>\nSiz UniVoice <b>Media jamoasi</b>ga <b>${esc(p.emoji + ' ' + p.title)}</b> sifatida qabul qilindingiz.
 
 <b>Vazifangiz</b>
 ${esc(p.duty)}
@@ -1140,7 +1202,7 @@ ${TEAM_DUTY.map((s) => '• ' + esc(s)).join('\n')}
 ${TEAM_RIGHTS.map((s) => '• ' + esc(s)).join('\n')}
 
 Jamoa a’zosi siz bilan tez orada bog‘lanadi. Bu eslatmani qayta olish: /vazifam`;
-  return `🎖 <b>Tabriklaymiz, ${esc(firstName(name))}!</b>\nSiz BlackKnight jamoasining <b>${esc(p.emoji + ' ' + p.title)}</b> lavozimiga tayinlandingiz.
+  return `🎖 <b>Tabriklaymiz, ${esc(firstName(name))}!</b>\nSiz UniVoice jamoasining <b>${esc(p.emoji + ' ' + p.title)}</b> lavozimiga tayinlandingiz.
 
 <b>Vazifangiz</b>
 ${esc(p.duty)}
@@ -1370,7 +1432,7 @@ async function vacState() { return ((await q("SELECT value FROM settings WHERE k
 async function setVacState(v) { await q("INSERT INTO settings (key,value) VALUES ('vac_promo',$1) ON CONFLICT (key) DO UPDATE SET value=$1, updated_at=now() RETURNING 1 x", [v]); }
 function vacText(open) {
   const heads = open.filter((p) => !p.team), team = open.filter((p) => p.team);
-  return `♞ <b>BlackKnight jamoasiga ${open.length} ta o‘rin ochiq</b>
+  return `♞ <b>UniVoice jamoasiga ${open.length} ta o‘rin ochiq</b>
 ${heads.length ? `\n🎖 <b>Head’lar:</b> ${heads.map((p) => esc(p.title.replace(/ Head$/, ''))).join(', ')}` : ''}${team.length ? `\n🎬 <b>Media jamoasi:</b> ${team.map((p) => esc(p.title.toLowerCase())).join(', ')}` : ''}
 
 Head bo‘lsangiz, o‘z yo‘nalishingiz bo‘yicha talabalar murojaatlari to‘g‘ridan-to‘g‘ri sizga keladi.
@@ -1723,7 +1785,7 @@ async function clubsRoute(p, m, url, body, uid, me, admin, myPos) {
     const fd = new FormData();
     fd.append('chat_id', me.slice(2));
     fd.append('caption', `📜 Volontyorlik sertifikati · ${sv.hours} soat · ${sv.level}\nTekshirish kodi: ${cert.id}`);
-    fd.append('document', new Blob([Buffer.from(img[1], 'base64')], { type: 'image/png' }), `BlackKnight-sertifikat-${cert.id}.png`);
+    fd.append('document', new Blob([Buffer.from(img[1], 'base64')], { type: 'image/png' }), `UniVoice-sertifikat-${cert.id}.png`);
     const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendDocument`, { method: 'POST', body: fd }).then((x) => x.json()).catch(() => null);
     return json({ cert, sent: !!(r && r.ok) });
   }
@@ -1779,7 +1841,7 @@ async function route(req) {
     await q(`UPDATE users SET last_seen=now() WHERE id=$1 AND (last_seen IS NULL OR last_seen < now() - interval '5 minutes') RETURNING 1 x`, [uid]).catch(() => {});
     if (up.rowCount && up.rows[0].inserted) {
       const ref = await q('SELECT referrer_id FROM referrals WHERE user_id=$1', [uid]);
-      if (ref.rowCount) await notify(ref.rows[0].referrer_id, `👥 Do‘stingiz <b>${esc(name)}</b> Black Knight'ga qo‘shildi. U profilini to‘ldirsa, sizga +15 ball beriladi.`);
+      if (ref.rowCount) await notify(ref.rows[0].referrer_id, `👥 Do‘stingiz <b>${esc(name)}</b> UniVoice'ga qo‘shildi. U profilini to‘ldirsa, sizga +15 ball beriladi.`);
     }
   }
 
@@ -1794,7 +1856,7 @@ async function route(req) {
 
   if (p === '/' || p === '/api/health') {
     const r = await q('SELECT 1 AS one');
-    return json({ ok: r.rows[0].one === 1, name: 'BlackKnight API' });
+    return json({ ok: r.rows[0].one === 1, name: 'UniVoice API' });
   }
 
   if (p === '/api/admin/check' && m === 'GET') return json({ admin: !!admin, head: myPos });
@@ -1823,7 +1885,7 @@ async function route(req) {
     await q('INSERT INTO admins (user_id, added_by) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING 1 x', [u.rows[0].id, uid || 'key']);
     const pos = str(body.position, 60);
     if (pos) await q('UPDATE users SET position=$1 WHERE id=$2 RETURNING id', [pos, u.rows[0].id]);
-    await notify(u.rows[0].id, `◆ Siz Black Knight jamoasiga qo‘shildingiz.${pos ? `\nVazifangiz: <b>${esc(pos)}</b>` : ''}\n\nMas’uliyat — sharaf. Omad!`);
+    await notify(u.rows[0].id, `◆ Siz UniVoice jamoasiga qo‘shildingiz.${pos ? `\nVazifangiz: <b>${esc(pos)}</b>` : ''}\n\nMas’uliyat — sharaf. Omad!`);
     return json({ ok: true, name: u.rows[0].name, position: pos || null }, 201);
   }
   if ((mm = p.match(/^\/api\/admins\/([a-zA-Z0-9_-]+)$/)) && m === 'DELETE') {
@@ -2006,7 +2068,7 @@ async function route(req) {
     const role = body.role === 'volunteer' ? 'volunteer' : null;
     const r = await q('UPDATE users SET role=$1 WHERE id=$2 RETURNING id', [role, mm[1]]);
     if (!r.rowCount) return bad('Talaba topilmadi', 404);
-    if (role) await notify(mm[1], '✧ Siz Black Knight <b>volontyori</b> sifatida belgilandingiz. Xizmatlaringiz endi daftaringizda yozib boriladi. Xush kelibsiz!');
+    if (role) await notify(mm[1], '✧ Siz UniVoice <b>volontyori</b> sifatida belgilandingiz. Xizmatlaringiz endi daftaringizda yozib boriladi. Xush kelibsiz!');
     return json({ ok: true, role });
   }
   // Pagon: a team member's responsibility, set by the team; replaces points for them.
@@ -2026,7 +2088,7 @@ async function route(req) {
       ? await q("UPDATE users SET role='leader', position=$1 WHERE id=$2 RETURNING id", [name, mm[1]])
       : await q("UPDATE users SET role=NULL, position=NULL WHERE id=$1 AND role='leader' RETURNING id", [mm[1]]);
     if (!r.rowCount) return bad('Talaba topilmadi', 404);
-    if (name) await notify(mm[1], `◇ Siz Black Knight platformasida <b>${esc(name)}</b> sifatida tan olindingiz.\n\nEndi ilovada e’lon joylashingiz va tadbir qo‘shishingiz mumkin. Talabalar ovozi — hammamizniki.`);
+    if (name) await notify(mm[1], `◇ Siz UniVoice platformasida <b>${esc(name)}</b> sifatida tan olindingiz.\n\nEndi ilovada e’lon joylashingiz va tadbir qo‘shishingiz mumkin. Talabalar ovozi — hammamizniki.`);
     return json({ ok: true });
   }
   if (p === '/api/volunteers' && m === 'GET') {
@@ -2084,7 +2146,7 @@ async function route(req) {
     const r = await q('INSERT INTO problem_comments (problem_id,user_id,body,team) VALUES ($1,$2,$3,$4) RETURNING id', [id, body.uid, text, team]);
     if (pr.author_id && pr.author_id !== body.uid) {
       await notify(pr.author_id, team
-        ? `🛡 <b>Black Knight jamoasi</b> murojaatingizga javob yozdi:\n«${esc(pr.title)}»\n\n${esc(text.slice(0, 300))}`
+        ? `🛡 <b>UniVoice jamoasi</b> murojaatingizga javob yozdi:\n«${esc(pr.title)}»\n\n${esc(text.slice(0, 300))}`
         : `💬 «${esc(pr.title)}» postingizga yangi izoh:\n\n${esc(text.slice(0, 200))}`);
     }
     return json({ id: r.rows[0].id, team }, 201);
@@ -2246,7 +2308,7 @@ async function route(req) {
     let hidden = false;
     if (n >= MARKET_HIDE_AT && l.status === 'faol') {
       hidden = (await q("UPDATE listings SET status='yashirin', updated_at=now() WHERE id=$1 AND status='faol' RETURNING 1 x", [l.id])).rowCount > 0;
-      if (hidden) await notify(l.seller_id, `⚠️ «${esc(l.title)}» e’loningiz bir nechta shikoyat sababli vaqtincha yashirildi. Black Knight jamoasi ko‘rib chiqadi.`);
+      if (hidden) await notify(l.seller_id, `⚠️ «${esc(l.title)}» e’loningiz bir nechta shikoyat sababli vaqtincha yashirildi. UniVoice jamoasi ko‘rib chiqadi.`);
     }
     const admins = (await q("SELECT user_id FROM admins WHERE scope IS NULL AND user_id LIKE 'tg%'")).rows;
     for (const a of admins) await tg('sendMessage', { chat_id: a.user_id.slice(2), parse_mode: 'HTML',
@@ -2384,7 +2446,7 @@ async function remindJob() {
   const res = { open_app: [0, 0], subscribe: [0, 0], awarded_now: 0, knight_thanks: [0, 0] };
   for (const r of noApp) {
     const t = await tg('sendMessage', { chat_id: r.user_id.slice(2), parse_mode: 'HTML',
-      text: `Assalomu alaykum! 👋\n\nSiz Black Knight botiga kirgansiz, lekin ilovani hali ochmadingiz.\n\nIlovada kampusdagi muammolarni yozib ovoz to‘plashingiz, kerakli odamni topishingiz va <b>«Birinchi ritsar» ♞</b> nishonini olishingiz mumkin — <b>${left} ta joy</b> qoldi.\n\nPastdagi tugmani bosing va profilingizni to‘ldiring 👇`,
+      text: `Assalomu alaykum! 👋\n\nSiz UniVoice botiga kirgansiz, lekin ilovani hali ochmadingiz.\n\nIlovada kampusdagi muammolarni yozib ovoz to‘plashingiz, kerakli odamni topishingiz va <b>«Birinchi ritsar» ♞</b> nishonini olishingiz mumkin — <b>${left} ta joy</b> qoldi.\n\nPastdagi tugmani bosing va profilingizni to‘ldiring 👇`,
       reply_markup: openKb() }).catch(() => null);
     const ok = !!(t && t.ok); res.open_app[ok ? 0 : 1]++;
     await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, 'open_app', ok]);
@@ -2404,7 +2466,7 @@ async function remindJob() {
   for (const r of knights) {
     const ref = `https://t.me/${BOT_USERNAME}?start=ref_${r.user_id.slice(2)}`;
     const t = await tg('sendMessage', { chat_id: r.user_id.slice(2), parse_mode: 'HTML', disable_web_page_preview: true,
-      text: `♞ <b>${esc(firstName(r.name))}, siz — Black Knight'ning #${r.knight_no}-ritsarisiz.</b>\n\nRahmat! Siz platformaga birinchilardan bo‘lib ishondingiz. Kampusni yaxshilash aynan shunday — gapdan emas, birinchi qadamdan boshlanadi.\n\nSizning raqamingiz tarixda qoladi: ${KNIGHT_LIMIT} ta joy tugagach, bu nishon boshqa hech kimga berilmaydi.\n\nAgar yoningizda ham shunday birinchi qadam qo‘yadigan do‘stingiz bo‘lsa — mana sizning shaxsiy havolangiz:\n${ref}\n\nRitsarlik — zirh emas. Bu — qaror.\n<b>Black Knight Team</b>`,
+      text: `♞ <b>${esc(firstName(r.name))}, siz — UniVoice'ning #${r.knight_no}-ritsarisiz.</b>\n\nRahmat! Siz platformaga birinchilardan bo‘lib ishondingiz. Kampusni yaxshilash aynan shunday — gapdan emas, birinchi qadamdan boshlanadi.\n\nSizning raqamingiz tarixda qoladi: ${KNIGHT_LIMIT} ta joy tugagach, bu nishon boshqa hech kimga berilmaydi.\n\nAgar yoningizda ham shunday birinchi qadam qo‘yadigan do‘stingiz bo‘lsa — mana sizning shaxsiy havolangiz:\n${ref}\n\nRitsarlik — zirh emas. Bu — qaror.\n<b>UniVoice jamoasi</b>`,
       reply_markup: openKb() }).catch(() => null);
     const ok = !!(t && t.ok); res.knight_thanks[ok ? 0 : 1]++;
     await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, 'knight_thanks', ok]);
@@ -2431,7 +2493,7 @@ async function campaignJob(kind, to, budgetMs = 0) {
     if (budgetMs && Date.now() - started > budgetMs) { res.stopped = 'time'; break; }
     if (!to && kind === 'knight' && (await tryAwardKnight(r.user_id)) === 'awarded') { res.awarded_now++; continue; }
     const msg = kind === 'knight' ? {
-      text: `⚔️ <b>Ritsarlikka 1 qadam qoldi!</b>\n\nProfilingiz tayyor. Endi faqat BlackKnight kanaliga obuna bo‘ling — Ritsar unvoni darhol sizniki.\n\nRitsar bo‘lsangiz:\n• muammoni <b>anonim</b> yozasiz\n• <b>Market</b>’da savdo qilasiz\n• jamoa <b>vakansiyalariga</b> ariza berasiz\n\n229 o‘rindan atigi <b>${left} tasi</b> qoldi. Raqamingiz qanchalik kichik bo‘lsa, shunchalik qadrli 👀`,
+      text: `⚔️ <b>Ritsarlikka 1 qadam qoldi!</b>\n\nProfilingiz tayyor. Endi faqat kanalimizga obuna bo‘ling — Ritsar unvoni darhol sizniki.\n\nRitsar bo‘lsangiz:\n• muammoni <b>anonim</b> yozasiz\n• <b>Market</b>’da savdo qilasiz\n• jamoa <b>vakansiyalariga</b> ariza berasiz\n\n229 o‘rindan atigi <b>${left} tasi</b> qoldi. Raqamingiz qanchalik kichik bo‘lsa, shunchalik qadrli 👀`,
       reply_markup: { inline_keyboard: [[{ text: '📢 Obuna bo‘lish', url: `https://t.me/${ch}` }], [{ text: '✅ Tekshirish', callback_data: 'kn:check' }]] },
     } : {
       text: `👋 <b>Salom! Ovozingiz kerak.</b>\n\nTalabalar muammolari endi to‘g‘ridan-to‘g‘ri fakultetingiz Head’iga boradi. Buning uchun bizga faqat 2 narsa kerak: <b>fakultetingiz va kursingiz</b>.\n\n⏱ 10 soniya, 2 ta bosish.\n\nProfilni to‘ldirganlar Ritsarlikka bir qadam yaqinlashadi — 229 o‘rindan <b>${left} tasi</b> hali bo‘sh.`,
@@ -2465,7 +2527,7 @@ async function vacSorryJob(tag, to, budgetMs = 0) {
   const res = { kind: 'vacsorry', preview: !!to, targets: rows.length, sent: 0, failed: 0, stopped: null }, started = Date.now();
   for (const r of rows) {
     if (budgetMs && Date.now() - started > budgetMs) { res.stopped = 'time'; break; }
-    const text = `Assalomu alaykum, <b>${esc(firstName(r.name))}</b>! 👋\n\n<b>${esc(r.pos)}</b> lavozimiga ariza qoldirganingiz uchun rahmat — bu bizga katta qadr.\n\nOchig‘ini aytamiz: bu lavozim band bo‘lib qoldi, shuning uchun arizangiz «rad» holatiga tushdi. Bu sizning qobiliyatingizga baho emas — biz siz kabi faol odamlarni yo‘qotishni istamaymiz.\n\nShuning uchun sizga <b>shaxsan</b> ikki yo‘lni taklif qilamiz:\n\n🙋 <b>Volontyor bo‘lish</b> — tadbir va loyihalarda jamoa bilan birga ishlaysiz. Har bir hissangiz botda qayd etib boriladi.\n📋 <b>Boshqa vakansiyaga ariza berish</b> — hozir <b>BM Head, AAF Head</b> va <b>Dormitory &amp; Social Head</b> lavozimlari ochiq.\n\nQaysi biri sizga yaqin bo‘lsa, pastdagi tugmani bosing yoki botda <b>Profil → Jamoa va vakansiyalar</b> bo‘limiga kiring.\n\nSiz bilan birga ishlashni kutib qolamiz. 🤝\n— <i>BlackKnight jamoasi</i>`;
+    const text = `Assalomu alaykum, <b>${esc(firstName(r.name))}</b>! 👋\n\n<b>${esc(r.pos)}</b> lavozimiga ariza qoldirganingiz uchun rahmat — bu bizga katta qadr.\n\nOchig‘ini aytamiz: bu lavozim band bo‘lib qoldi, shuning uchun arizangiz «rad» holatiga tushdi. Bu sizning qobiliyatingizga baho emas — biz siz kabi faol odamlarni yo‘qotishni istamaymiz.\n\nShuning uchun sizga <b>shaxsan</b> ikki yo‘lni taklif qilamiz:\n\n🙋 <b>Volontyor bo‘lish</b> — tadbir va loyihalarda jamoa bilan birga ishlaysiz. Har bir hissangiz botda qayd etib boriladi.\n📋 <b>Boshqa vakansiyaga ariza berish</b> — hozir <b>BM Head, AAF Head</b> va <b>Dormitory &amp; Social Head</b> lavozimlari ochiq.\n\nQaysi biri sizga yaqin bo‘lsa, pastdagi tugmani bosing yoki botda <b>Profil → Jamoa va vakansiyalar</b> bo‘limiga kiring.\n\nSiz bilan birga ishlashni kutib qolamiz. 🤝\n— <i>UniVoice jamoasi</i>`;
     const t = await tg('sendMessage', { chat_id: r.user_id.slice(2), parse_mode: 'HTML', text, disable_web_page_preview: true,
       reply_markup: kb.length ? { inline_keyboard: kb } : undefined }).catch(() => null);
     const ok = !!(t && t.ok); res[ok ? 'sent' : 'failed']++;
@@ -2546,7 +2608,7 @@ async function selftest() {
     await q("INSERT INTO users (id,name) VALUES ($1,'Selftest A'),($2,'Selftest B') ON CONFLICT DO NOTHING RETURNING 1 x", [A, B]);
     await q("INSERT INTO contact_requests (from_id,to_id,status) VALUES ($1,$2,'accepted') ON CONFLICT DO NOTHING RETURNING 1 x", [A, B]);
     const hook = async (text) => {
-      const r = await tgWebhook(new Request('http://x/tg/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': WEBHOOK_SECRET },
+      const r = await tgWebhook(new Request('http://x/tg/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': hookSecret(BOT_TOKEN) },
         body: JSON.stringify({ message: { message_id: 1, chat: { id: 990000001, type: 'private' }, from: { id: 990000001 }, text } }) }));
       out.push(['HOOK', text, r.status]);
     };
@@ -2570,10 +2632,13 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     try {
       await loadChannel();
+      await loadBots();
       const path = new URL(req.url).pathname;
       if (path === '/__selftest') return await selftest();
       if (path === '/tg/webhook' && req.method === 'POST') {
-        if (req.headers.get('x-telegram-bot-api-secret-token') !== WEBHOOK_SECRET) return bad('forbidden', 403);
+        const sec = req.headers.get('x-telegram-bot-api-secret-token');
+        if (moved() && sec === hookSecret(OLD_TOKEN)) { await oldBotReply(await req.json().catch(() => ({}))); return json({ ok: true }); }
+        if (sec !== hookSecret(BOT_TOKEN)) return bad('forbidden', 403);
         const raw = await req.text();
         const upd = (() => { try { return JSON.parse(raw); } catch (e) { return {}; } })();
         if (dbDownUntil > Date.now()) { await maintenanceReply(upd); return json({ ok: true }); }
@@ -2585,6 +2650,7 @@ export default {
         if (!r.rowCount) return bad('not armed', 403);
         return await tgSetup();
       }
+      if (path === '/tg/migrate') return await migrateJob();
       if (path.startsWith('/tg/thanks/')) return await thanksEvent(+path.split('/')[3]);
       if (path.startsWith('/tg/live/')) return await liveEvent(+path.split('/')[3]);
       if (path.startsWith('/tg/promo/')) return await promoJob(path.split('/')[3]);

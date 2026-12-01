@@ -1294,7 +1294,7 @@ function applyBlock(p) {
 }
 function positionSheet(id) {
   const p = S.teamData && S.teamData.positions.find((x) => x.id === id); if (!p) return;
-  const why = applyBlock(p), link = `https://t.me/blackknightsp_bot?startapp=job_${p.id}`;
+  const why = applyBlock(p), link = `https://t.me/univoice_app_bot?startapp=job_${p.id}`;
   openSheet(sheetTop(`${p.emoji} ${esc(p.title)}`) + `
     <div class="small" style="margin-top:-6px">${esc(p.block_name)} · ${posPill(p)}</div>
     <div class="tm-kv">
@@ -1922,7 +1922,7 @@ function profileSheet(required) {
 
 // Opens a chat: directly when the person has a @username, otherwise through the bot relay.
 function openDm(id, user) {
-  const link = user ? 'https://t.me/' + user : 'https://t.me/blackknightsp_bot?start=dm_' + String(id).replace(/^tg/, '');
+  const link = user ? 'https://t.me/' + user : 'https://t.me/univoice_app_bot?start=dm_' + String(id).replace(/^tg/, '');
   if (TG && TG.openTelegramLink) TG.openTelegramLink(link); else window.open(link, '_blank');
 }
 const MAJORS = ['Business Management', 'Business Administration', 'ELT', 'Tourism Management', 'Accounting & Finance', 'IT'];
@@ -1948,7 +1948,7 @@ function needProfile(action) {
   if (S.me) return true; pendingAction = action; profileSheet(true); return false;
 }
 // ---------- website login (Telegram Login Widget)
-const BOT_NAME = 'blackknightsp_bot';
+const BOT_NAME = 'univoice_app_bot';
 window.onTelegramAuth = async (user) => {
   try {
     const r = await api('/api/auth/telegram', { method: 'POST', body: user });
