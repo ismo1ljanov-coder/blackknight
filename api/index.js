@@ -2106,6 +2106,20 @@ async function route(req) {
     const sub = validUid(uid) ? (await q('SELECT tags FROM job_subs WHERE user_id=$1', [uid])).rows[0] : null;
     return json({ jobs, topics: JOB_TOPICS.map(([k, l]) => ({ k, l })), subs: sub ? sub.tags : [], channel: JOB_CHANNEL });
   }
+  if (p === '/api/admin/career' && m === 'GET') {
+    if (!admin) return bad('forbidden', 403);
+    const tot = (await q(`SELECT (SELECT count(*) FROM jobs j WHERE ${JOB_SQL_OK})::int jobs,
+      (SELECT count(*) FROM job_events WHERE kind='open')::int opens, (SELECT count(*) FROM job_events WHERE kind='apply')::int applies,
+      (SELECT count(*) FROM job_events WHERE kind='channel')::int channel, (SELECT count(*) FROM job_subs)::int subs,
+      (SELECT count(DISTINCT user_id) FROM job_events)::int students,
+      (SELECT count(*) FROM reminders WHERE kind LIKE 'job\\_%' AND ok)::int alerts`)).rows[0];
+    const topics = (await q('SELECT t, count(*)::int n FROM job_subs, unnest(tags) t GROUP BY t ORDER BY n DESC')).rows;
+    const jobs = (await q(`SELECT j.id, j.text, j.posted_at, j.tags,
+      (SELECT count(*) FROM job_events e WHERE e.job_id=j.id AND e.kind='open')::int opens,
+      (SELECT count(*) FROM job_events e WHERE e.job_id=j.id AND e.kind='apply')::int applies
+      FROM jobs j WHERE ${JOB_SQL_OK} ORDER BY j.id DESC LIMIT 40`)).rows.map((j) => ({ ...j, title: jobTitle(j.text), text: undefined }));
+    return json({ ...tot, topics, list: jobs, labels: Object.fromEntries(JOB_TOPICS.map(([k, l]) => [k, l])), channel: JOB_CHANNEL });
+  }
   if (p === '/api/jobs/subs' && m === 'PUT') {
     if (!validUid(body.uid) || !(await userExists(body.uid))) return bad('Avval profilni to‘ldiring', 401);
     const tags = [...new Set((Array.isArray(body.tags) ? body.tags : []).filter((t) => t === 'hammasi' || JOB_KEYS.includes(t)))];
