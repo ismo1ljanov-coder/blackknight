@@ -2098,6 +2098,27 @@ async function route(req) {
     return json({ volunteers: r.rows.map((v) => ({ ...v, level: vlevel(v.hours).level })) });
   }
 
+  // ---- karyera
+  if (p === '/api/jobs' && m === 'GET') {
+    if (!(await q('SELECT 1 x FROM jobs LIMIT 1')).rowCount) await careerSync(true).catch(() => {});
+    const jobs = (await q(`SELECT j.id, j.text, j.posted_at, j.tags, (SELECT count(*) FROM job_events e WHERE e.job_id=j.id AND e.kind='open')::int opens
+      FROM jobs j ORDER BY j.id DESC LIMIT 60`)).rows;
+    const sub = validUid(uid) ? (await q('SELECT tags FROM job_subs WHERE user_id=$1', [uid])).rows[0] : null;
+    return json({ jobs, topics: JOB_TOPICS.map(([k, l]) => ({ k, l })), subs: sub ? sub.tags : [], channel: JOB_CHANNEL });
+  }
+  if (p === '/api/jobs/subs' && m === 'PUT') {
+    if (!validUid(body.uid) || !(await userExists(body.uid))) return bad('Avval profilni to‘ldiring', 401);
+    const tags = [...new Set((Array.isArray(body.tags) ? body.tags : []).filter((t) => t === 'hammasi' || JOB_KEYS.includes(t)))];
+    if (!tags.length) await q('DELETE FROM job_subs WHERE user_id=$1 RETURNING 1 x', [body.uid]);
+    else await q('INSERT INTO job_subs (user_id, tags, updated_at) VALUES ($1,$2,now()) ON CONFLICT (user_id) DO UPDATE SET tags=EXCLUDED.tags, updated_at=now() RETURNING 1 x', [body.uid, tags]);
+    return json({ subs: tags });
+  }
+  if ((mm = p.match(/^\/api\/jobs\/(\d+)\/event$/)) && m === 'POST') {
+    if (!validUid(body.uid) || !['open', 'apply', 'channel'].includes(body.kind)) return bad('bad request');
+    await q('INSERT INTO job_events (job_id, user_id, kind) SELECT $1,$2,$3 WHERE EXISTS (SELECT 1 FROM jobs WHERE id=$1) ON CONFLICT DO NOTHING RETURNING 1 x', [+mm[1], body.uid, body.kind]);
+    return json({ ok: true });
+  }
+
   // ---- problems
   if (p === '/api/problems' && m === 'GET') {
     const tab = url.searchParams.get('tab') || 'top';
@@ -2548,6 +2569,106 @@ async function vacSorryJob(tag, to, budgetMs = 0) {
   return json(res);
 }
 
+// ===================== Karyera: vacancies from the public MUU Career channel =====================
+// The channel's public web preview (t.me/s/<channel>) is read every ~15 min (trigger "career-sync" → /tg/career).
+// Each post gets topic tags from its text; students subscribe to topics and the bot tells them about new matches
+// (09:00–21:00 Tashkent, at most 3 a day, each post once — reminders kind 'job_<id>').
+const JOB_CHANNEL = 'muu_career';
+const JOB_TOPICS = [
+  ['masofaviy', 'Masofaviy', /masofaviy|remote|onlayn|online|uydan|distan/],
+  ['oqituvchi', 'O‘qituvchi', /o.?qituvchi|teacher|tutor|ustoz|mentor|o.?qitish/],
+  ['it', 'IT', /dasturchi|developer|programm|python|java|frontend|backend|kiberxavf|cyber|hacker|\bit[ -](?:soha|mutaxassis|kompaniya|company|specialist)|tester|\bqa\b|data /],
+  ['dizayn', 'Dizayn va SMM', /dizayn|design|smm|figma|kontent|content|montaj|mobilograf|marketing|targetolog/],
+  ['tarjima', 'Tarjima', /tarjimon|translator|tarjima|interpret/],
+  ['sotuv', 'Sotuv va menejment', /sotuv|sales|menejer|manager|operator|administrator|\bhr (?:menejer|manager|mutaxassis)|recruit/],
+  ['amaliyot', 'Amaliyot', /amaliyot|internship|\bintern\b|stajyor|stajirovka|trainee/],
+  ['kurs', 'Kurslar', /\bkurs|course|trening|training|bootcamp|masterklass|vebinar|webinar/],
+];
+const JOB_KEYS = JOB_TOPICS.map((t) => t[0]);
+const JOB_DAILY = 3;
+function jobTags(text) {
+  const t = String(text || '').toLowerCase().replace(/[‘’`ʻʼ']/g, "'");
+  return JOB_TOPICS.filter(([, , re]) => re.test(t)).map(([k]) => k);
+}
+const genLine = (l) => l.toLowerCase().replace(/job|opportunit(?:y|ies)|muu|career|karyera|vakansiya|vacancy|yangi|new|ish o.?rni|e.?lon|ish/g, '').replace(/[^\p{L}\p{N}]/gu, '').length < 4;
+function jobTitle(text) {
+  const lines = String(text || '').split('\n').map((s) => s.trim()).filter(Boolean);
+  return (lines.find((l) => !genLine(l)) || lines[0] || '').slice(0, 140);
+}
+function tgDecode(h) {
+  return h.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&amp;/g, '&')
+    .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function parseChannel(html) {
+  const out = [];
+  const parts = html.split(new RegExp(`data-post="${JOB_CHANNEL}/`, 'i'));
+  for (let i = 1; i < parts.length; i++) {
+    const c = parts[i], id = parseInt(c, 10);
+    if (!id) continue;
+    const tm = c.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/);
+    if (!tm) continue;
+    const text = tgDecode(tm[1]);
+    if (text.length < 15) continue;
+    const dt = (c.match(/<time datetime="([^"]+)"/) || [])[1] || null;
+    out.push({ id, text: text.slice(0, 4000), posted_at: dt && !isNaN(Date.parse(dt)) ? dt : null });
+  }
+  return out;
+}
+const jobKb = (id) => {
+  const row = [];
+  if (WEBAPP_URL) row.push([{ text: '💼 Batafsil va ariza', web_app: { url: WEBAPP_URL.replace(/[?#].*$/, '') + '?open=karyera_' + id } }]);
+  row.push([{ text: '📢 Kanalda ko‘rish', url: `https://t.me/${JOB_CHANNEL}/${id}` }]);
+  return { inline_keyboard: row };
+};
+async function careerSync(force) {
+  const res = { fetched: 0, sent: 0, failed: 0 };
+  const last = (await q("SELECT value FROM settings WHERE key='career_at'")).rows[0];
+  if (!force && last && Date.now() - Date.parse(last.value) < 14 * 60000) res.skipped = 'recent';
+  else {
+    await q("INSERT INTO settings (key, value, updated_at) VALUES ('career_at', $1, now()) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now() RETURNING 1 x", [new Date().toISOString()]);
+    const r = await fetch(`https://t.me/s/${JOB_CHANNEL}`, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; UniVoiceBot/1.0)' } }).catch(() => null);
+    if (!r || !r.ok) { res.error = r ? 'http ' + r.status : 'network'; return res; }
+    const posts = parseChannel(await r.text());
+    res.fetched = posts.length;
+    if (posts.length) {
+      // The very first sync only fills the list; nobody gets messages about old posts.
+      const first = !(await q('SELECT 1 x FROM jobs LIMIT 1')).rowCount;
+      await q(`INSERT INTO jobs (id, text, posted_at, tags, notified)
+        SELECT x.id, x.text, x.posted_at, coalesce(string_to_array(nullif(x.tags, ''), ','), '{}'), ($5::bool OR coalesce(x.posted_at < now() - interval '12 hours', false))
+        FROM unnest($1::int[], $2::text[], $3::timestamptz[], $4::text[]) AS x(id, text, posted_at, tags)
+        ON CONFLICT (id) DO UPDATE SET text=EXCLUDED.text, tags=EXCLUDED.tags, posted_at=coalesce(EXCLUDED.posted_at, jobs.posted_at), fetched_at=now() RETURNING 1 x`,
+      [posts.map((p) => p.id), posts.map((p) => p.text), posts.map((p) => p.posted_at), posts.map((p) => jobTags(p.text).join(',')), first]);
+    }
+  }
+  const h = +new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date());
+  if (h < 9 || h >= 21) { res.paused = 'night'; return res; }
+  const fresh = (await q('SELECT id, text, tags FROM jobs WHERE NOT notified ORDER BY id LIMIT 10')).rows;
+  const t0 = Date.now();
+  for (const j of fresh) {
+    const kind = 'job_' + j.id;
+    const subs = (await q(`SELECT s.user_id FROM job_subs s
+      WHERE (s.tags && $1::text[] OR 'hammasi' = ANY(s.tags))
+        AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=s.user_id AND r.kind=$2)
+        AND (SELECT count(*) FROM reminders r WHERE r.user_id=s.user_id AND r.kind LIKE 'job\\_%' AND r.sent_at > now() - interval '24 hours') < $3`,
+    [j.tags || [], kind, JOB_DAILY])).rows;
+    let done = true;
+    for (const s of subs) {
+      if (Date.now() - t0 > 40000) { done = false; break; }
+      const body = String(j.text).split('\n').slice(1).join('\n').trim().slice(0, 300);
+      const text = `💼 <b>Sizga mos vakansiya</b>\n\n<b>${esc(jobTitle(j.text))}</b>${body ? '\n' + esc(body) + (j.text.length > 300 ? '…' : '') : ''}\n\n<i>Manba: MUU Career</i>`;
+      const t = await tg('sendMessage', { chat_id: String(s.user_id).replace(/^tg/, ''), text, parse_mode: 'HTML', reply_markup: jobKb(j.id), disable_web_page_preview: true }).catch(() => null);
+      const ok = !!(t && t.ok); ok ? res.sent++ : res.failed++;
+      await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [s.user_id, kind, ok]).catch(() => {});
+      await new Promise((z) => setTimeout(z, 60));
+    }
+    if (!done) { res.stopped = 'time'; break; }
+    await q('UPDATE jobs SET notified=true WHERE id=$1 RETURNING 1 x', [j.id]);
+  }
+  return res;
+}
+
 // Cron-driven queue (trigger "campaign-queue", every 5 min). settings.campaign_queue = JSON list of
 // {kind, to?, run_after?}; the first due job runs for up to 45 s and is dropped once it has reached everyone.
 async function campaignQueue() {
@@ -2681,6 +2802,7 @@ export default {
         return await announceEvent(+id, new URL(req.url).searchParams.get('to') || '');
       }
       if (path === '/tg/campaign-queue') return await campaignQueue();
+      if (path === '/tg/career') return json(await careerSync(false));
       if (path.startsWith('/tg/campaign/')) {
         const [, , , key, kind] = path.split('/');
         if (!ADMIN_KEY || key !== ADMIN_KEY) return bad('forbidden', 403);

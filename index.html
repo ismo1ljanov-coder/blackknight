@@ -389,6 +389,11 @@ nav button.create svg{width:26px;height:26px}
 :root[data-theme="uv"] .bgmark,:root[data-theme="uv"] .rule{display:none}
 :root[data-theme="uv"] body{background:radial-gradient(120% 60% at 50% -10%,#142266 0%,#0a1033 45%,#060a1e 100%) fixed,#060a1e}
 :root[data-theme="uv"] .head .team{font-weight:800}
+.jsub{display:flex;flex-direction:column;gap:8px}
+.jsnip{font-size:13px;color:var(--muted);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.jtag{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(var(--wh),.08);color:var(--muted);white-space:nowrap}
+.jcard .ufoot{flex-wrap:wrap}.jcard .jopen{margin-left:auto}
+.jtext{font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 .compose{display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--muted);font:600 14px var(--font);text-align:left;cursor:pointer}
 .compose .ct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .compose .ch{font-size:12px;color:#6FA3FF;white-space:nowrap}
@@ -449,7 +454,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-01.1';
+const BUILD = '2026-12-01.2';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -1853,9 +1858,98 @@ async function certificate() {
 }
 
 // "Ko‘proq": everything that is not an everyday tab.
+// ---------- Karyera: MUU Career vacancies, topic alerts from the bot, one-tap apply with a ready message.
+S.jobs = null; S.jobTopics = []; S.jobSubs = []; S.jf = '';
+const JOB_CH = 'muu_career', JOB_DAILY = 3;
+async function loadJobs() {
+  try { const r = await api(`/api/jobs?uid=${uid}`); S.jobs = r.jobs || []; S.jobTopics = r.topics || []; S.jobSubs = r.subs || []; S.offline = false; }
+  catch (e) { S.offline = true; if (!S.jobs) S.jobs = []; }
+}
+const jobLines = (t) => String(t || '').split('\n').map((s) => s.trim()).filter(Boolean);
+const genLine = (l) => l.toLowerCase().replace(/job|opportunit(?:y|ies)|muu|career|karyera|vakansiya|vacancy|yangi|new|ish o.?rni|e.?lon|ish/g, '').replace(/[^\p{L}\p{N}]/gu, '').length < 4;
+function jobTitleOf(t) { const l = jobLines(t); return (l.find((x) => !genLine(x)) || l[0] || '').slice(0, 140); }
+function jobSnippet(t) { const ti = jobTitleOf(t); return jobLines(t).filter((l) => l.slice(0, 140) !== ti && !genLine(l)).join(' · ').slice(0, 170); }
+function jobContact(t) {
+  const txt = String(t || '');
+  const users = [...txt.matchAll(/(?:^|[^\w@.])@([a-zA-Z]\w{3,31})/g), ...txt.matchAll(/t\.me\/([a-zA-Z]\w{3,31})(?![\w/])/g)].map((m) => m[1]);
+  const u = users.find((x) => x.toLowerCase() !== JOB_CH && !/bot$/i.test(x) && x.toLowerCase() !== 's');
+  if (u) return { kind: 'tg', label: 'Telegram’da yozish', href: `https://t.me/${u}`, who: '@' + u };
+  const em = (txt.match(/[\w.+-]+@[\w-]+\.[a-z]{2,}(?:\.[a-z]{2,})?/i) || [])[0];
+  if (em) return { kind: 'mail', label: 'Email yuborish', href: `mailto:${em}`, who: em };
+  const ph = (txt.match(/\+?998[\s-]?\(?\d{2}\)?[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/) || [])[0];
+  if (ph) return { kind: 'tel', label: 'Qo‘ng‘iroq qilish', href: 'tel:' + ph.replace(/[^\d+]/g, ''), who: ph.trim() };
+  return null;
+}
+function applyMsg(j) {
+  const me = S.me || {};
+  const title = jobTitleOf(j.text).replace(/[^\p{L}\p{N}\s.,'‘’()+\-–/]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 90);
+  const who = `${me.name ? `Ismim ${me.name}, ` : ''}Millat Umidi University${me.major ? ` (${me.major}${me.year ? `, ${me.year}-kurs` : ''})` : ''} talabasiman`;
+  return `Assalomu alaykum! MUU Career kanalidagi «${title}» vakansiyasi bo‘yicha yozyapman. ${who}. Shu ish bo‘yicha batafsil ma’lumot bera olasizmi va qanday topshirishim mumkin?`;
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch (e) { try { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(a); a.select(); const ok = document.execCommand('copy'); a.remove(); return ok; } catch (e2) { return false; } }
+}
+const openExt = (href) => { if (TG && TG.openTelegramLink && href.startsWith('https://t.me/')) TG.openTelegramLink(href); else if (/^(mailto|tel):/.test(href)) location.href = href; else window.open(href, '_blank'); };
+const jobEvent = (id, kind) => api(`/api/jobs/${id}/event`, { method: 'POST', body: { uid, kind } }).catch(() => {});
+function jobCard(j) {
+  const tl = (j.tags || []).map((k) => (S.jobTopics.find((t) => t.k === k) || {}).l).filter(Boolean);
+  return `<article class="glass ucard jcard">
+    <div class="umeta">MUU Career${j.posted_at ? ' · ' + ago(j.posted_at) : ''}${j.opens ? ` · 👁 ${j.opens}` : ''}</div>
+    <button class="titlebtn" data-job="${j.id}"><h3>${esc(jobTitleOf(j.text))}</h3></button>
+    ${jobSnippet(j.text) ? `<div class="jsnip">${esc(jobSnippet(j.text))}</div>` : ''}
+    <div class="ufoot">${tl.map((l) => `<span class="jtag">${esc(l)}</span>`).join('')}<button class="uvote jopen" data-job="${j.id}">Batafsil</button></div>
+  </article>`;
+}
+function viewKaryera() {
+  const topics = S.jobTopics || [];
+  let list;
+  if (S.jobs === null) list = '<div class="skeleton"></div><div class="skeleton"></div>';
+  else {
+    const L = S.jobs.filter((j) => !S.jf || (j.tags || []).includes(S.jf));
+    list = L.length ? L.map(jobCard).join('') : `<div class="glass empty"><b>${S.jf ? 'Bu yo‘nalishda hozircha vakansiya yo‘q' : 'Vakansiyalar yuklanmoqda'}</b>${S.jf ? 'Bildirishnomani yoqing — chiqishi bilan bot xabar beradi.' : 'Birozdan keyin qayta oching.'}</div>`;
+  }
+  const on = (k) => S.jobSubs.includes(k);
+  return head('Karyera') + offlineNote() + `
+  <section class="glass box jsub" aria-label="Vakansiya bildirishnomalari">
+    <b>🔔 Mos ish chiqsa, bot xabar beradi</b>
+    <div class="small">Yo‘nalishlarni tanlang. Yangi vakansiya chiqqanda @univoice_app_bot yozadi — kuniga ${JOB_DAILY} tadan ko‘p emas.</div>
+    <div class="chips">${[{ k: 'hammasi', l: 'Hammasi' }].concat(topics).map((t) => `<button class="chip" data-jsub="${t.k}" aria-pressed="${on(t.k)}">${esc(t.l)}</button>`).join('')}</div>
+  </section>
+  ${topics.length ? `<div class="kinds" role="group" aria-label="Yo‘nalish">${[{ k: '', l: 'Hammasi' }].concat(topics).map((t) => `<button class="chip" data-jf="${t.k}" aria-pressed="${S.jf === t.k}">${esc(t.l)}</button>`).join('')}</div>` : ''}
+  <div class="list">${list}</div>
+  <button class="btn ghost" data-glink="https://t.me/${JOB_CH}" style="width:100%">📢 @${JOB_CH} kanaliga o‘tish</button>`;
+}
+function jobSheet(id) {
+  const j = (S.jobs || []).find((x) => x.id == id);
+  if (!j) { toast('Vakansiya topilmadi — u eskirgan bo‘lishi mumkin'); return; }
+  jobEvent(j.id, 'open');
+  const c = jobContact(j.text);
+  openSheet(sheetTop('Vakansiya') + `
+    <div class="small" style="font-size:12px">MUU Career${j.posted_at ? ' · ' + ago(j.posted_at) : ''}</div>
+    <div class="jtext">${esc(j.text)}</div>
+    ${c ? `<label class="field">Ariza xabari <span class="small">(${esc(c.who)} ga)</span><textarea id="jb-msg" rows="4" maxlength="1000">${esc(applyMsg(j))}</textarea>
+      <span class="cnt">${c.kind === 'tg' ? 'Tugmani bossangiz xabar nusxalanadi va chat ochiladi — joylab yuborasiz.' : c.kind === 'mail' ? 'Xat shu matn bilan ochiladi.' : 'Xabar nusxalanadi — qo‘ng‘iroqdan keyin SMS yoki Telegram’da yuborishingiz mumkin.'}</span></label>
+      <button class="primary" id="jb-apply">${c.kind === 'tg' ? '✈️' : c.kind === 'mail' ? '✉️' : '📞'} ${c.label}</button>`
+    : '<div class="small">Bu postda aloqa ko‘rsatilmagan — tafsilotlarni kanaldagi postdan ko‘ring.</div>'}
+    <button class="btn ghost" id="jb-ch" style="width:100%">📢 Kanalda ko‘rish</button>`, (el) => {
+    const ap = $('#jb-apply', el);
+    if (ap) ap.addEventListener('click', async () => {
+      const msg = ($('#jb-msg', el).value || '').trim() || applyMsg(j);
+      jobEvent(j.id, 'apply');
+      if (c.kind === 'mail') { openExt(`${c.href}?subject=${encodeURIComponent('Vakansiya: ' + jobTitleOf(j.text).slice(0, 80))}&body=${encodeURIComponent(msg)}`); return; }
+      const ok = await copyText(msg);
+      toast(ok ? (c.kind === 'tg' ? 'Xabar nusxalandi — chatga joylab yuboring' : 'Xabar nusxalandi') : 'Xabarni belgilab nusxalang');
+      setTimeout(() => openExt(c.href), 350);
+    });
+    $('#jb-ch', el).addEventListener('click', () => { jobEvent(j.id, 'channel'); openExt(`https://t.me/${JOB_CH}/${j.id}`); });
+  });
+}
+
 function viewKoproq() {
   const light = document.documentElement.getAttribute('data-theme') === 'light';
   const rows = [
+    ['karyera', '💼', 'Karyera', 'MUU Career vakansiyalari · mos ish haqida xabar'],
     ['klublar', '🏛', 'Klublar', 'Shaxmat, kitobxonlar va boshqa klublar · +5 ball'],
     ['volontyor', '🤝', 'Volontyorlik', S.me && S.service && S.service.hours ? `${S.service.hours} soat · ${S.service.level}` : 'Vazifalar, soatlar, sertifikat'],
     ['market', '🛒', 'Market', UV ? 'Talabalar o‘zaro savdosi' : 'Talabalar o‘zaro savdosi · Ritsarlar uchun'],
@@ -1876,7 +1970,7 @@ function viewKoproq() {
 function render() {
   const app = $('#app');
   const y = window.scrollY;
-  app.innerHTML = S.tab === 'ovoz' ? viewOvoz() : S.tab === 'odamlar' ? viewOdamlar() : S.tab === 'tadbirlar' ? viewTadbirlar() : S.tab === 'market' ? viewMarket() : S.tab === 'jamoa' ? viewJamoa() : S.tab === 'bolim' ? viewBolim() : S.tab === 'koproq' ? viewKoproq() : S.tab === 'klublar' ? viewKlublar() : S.tab === 'volontyor' ? viewVolontyor() : viewProfil();
+  app.innerHTML = S.tab === 'ovoz' ? viewOvoz() : S.tab === 'odamlar' ? viewOdamlar() : S.tab === 'tadbirlar' ? viewTadbirlar() : S.tab === 'market' ? viewMarket() : S.tab === 'jamoa' ? viewJamoa() : S.tab === 'bolim' ? viewBolim() : S.tab === 'koproq' ? viewKoproq() : S.tab === 'karyera' ? viewKaryera() : S.tab === 'klublar' ? viewKlublar() : S.tab === 'volontyor' ? viewVolontyor() : viewProfil();
   window.scrollTo(0, y);
   const navTab = ['market', 'jamoa', 'bolim', 'koproq', 'klublar', 'volontyor'].includes(S.tab) ? 'koproq' : S.tab;
   document.querySelectorAll('nav button').forEach((b) => b.toggleAttribute('aria-current', false) || (b.dataset.tab === navTab && b.setAttribute('aria-current', 'page')));
@@ -2266,6 +2360,18 @@ document.addEventListener('click', async (e) => {
     catch (err) { p.voted = !p.voted; p.votes += p.voted ? 1 : -1; toast(err.message); }
     render(); return;
   }
+  if (d.jsub) {
+    if (!needProfile(null)) return;
+    const prev = S.jobSubs; let set = new Set(prev);
+    if (d.jsub === 'hammasi') set = set.has('hammasi') ? new Set() : new Set(['hammasi']);
+    else { set.delete('hammasi'); if (set.has(d.jsub)) set.delete(d.jsub); else set.add(d.jsub); }
+    S.jobSubs = [...set]; render();
+    try { const r = await api('/api/jobs/subs', { method: 'PUT', body: { uid, tags: S.jobSubs } }); S.jobSubs = r.subs || []; toast(S.jobSubs.length ? 'Saqlandi — mos ish chiqsa bot yozadi' : 'Bildirishnomalar o‘chirildi'); }
+    catch (err) { S.jobSubs = prev; toast(err.message); }
+    render(); return;
+  }
+  if (d.jf !== undefined) { S.jf = d.jf; render(); return; }
+  if (d.job) return jobSheet(d.job);
   if (d.glink) {
     if (TG && TG.openTelegramLink && d.glink.startsWith('https://t.me/')) TG.openTelegramLink(d.glink); else window.open(d.glink, '_blank');
     return;
@@ -2332,6 +2438,7 @@ async function refresh() {
   else if (S.tab === 'jamoa') await Promise.all([loadTeamData(), loadMe(), checkAdmin()]);
   else if (S.tab === 'bolim') await Promise.all([loadHead(), loadMe()]);
   else if (S.tab === 'koproq') await loadMe();
+  else if (S.tab === 'karyera') await loadJobs();
   else if (S.tab === 'klublar') await Promise.all([loadClubs(), checkAdmin()]);
   else if (S.tab === 'volontyor') await Promise.all([loadVol(), loadMe(), loadClubs(), checkAdmin()]);
   else await Promise.all([loadMe(), loadMatches(), loadRequests(), loadContacts()]);
@@ -2353,6 +2460,7 @@ const boot = async () => {
   const sp = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('tgWebAppStartParam') || '';
   if (sp.startsWith('job_')) { S.tab = 'jamoa'; await loadTeamData(); render(); positionSheet(sp.slice(4)); }
   const want = new URLSearchParams(location.search).get('open') || location.hash.slice(1);
+  const jobLink = (want || '').match(/^karyera(?:_(\d+))?$/);
   const clubLinkId = (sp.match(/^club_(\d+)$/) || (want || '').match(/^club_(\d+)$/) || [])[1];
   if (sp.startsWith('job_')) {}
   else if (clubLinkId) {
@@ -2361,10 +2469,11 @@ const boot = async () => {
     if (c && !c.joined && sp) { try { await api(`/api/clubs/${c.id}/join`, { method: 'POST', body: { uid } }); toast(`${c.name} klubiga qo‘shildingiz`); await loadClubs(); render(); } catch (e) {} }
     clubSheet(clubLinkId);
   }
+  else if (jobLink) { S.tab = 'karyera'; await loadJobs(); render(); if (jobLink[1]) jobSheet(jobLink[1]); }
   else if (want === 'bolim' && S.head) { S.tab = 'bolim'; await loadHead(); render(); }
   else if (want === 'jamoa') { S.tab = 'jamoa'; await loadTeamData(); render(); }
   else if ((want === 'profil' || sp === 'profil') && !S.offline) { store.set('bk_welcome', '1'); profileSheet(false); }
-  if (!S.offline && !sp.startsWith('job_') && !clubLinkId && want !== 'profil' && sp !== 'profil') {
+  if (!S.offline && !sp.startsWith('job_') && !clubLinkId && !jobLink && want !== 'profil' && sp !== 'profil') {
     const next = () => { if (!store.get('bk_welcome') && profileEmpty(S.me)) welcomeSheet(); else if (!S.me) profileSheet(true); };
     if (!store.get('bk_onb')) onboardSheet(next); else next();
   }
