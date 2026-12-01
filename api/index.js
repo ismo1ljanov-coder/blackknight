@@ -2102,10 +2102,19 @@ async function route(req) {
   if (p === '/api/problems' && m === 'GET') {
     const tab = url.searchParams.get('tab') || 'top';
     const kind = KINDS.includes(url.searchParams.get('kind')) ? url.searchParams.get('kind') : '';
-    let where = tab === 'done' ? "p.status='hal'" : "p.status<>'hal'";
+    // all=1 is the UniVoice "Davra": one Reddit-style feed with every kind and status, filtered by #tags.
+    const all = url.searchParams.get('all') === '1';
+    const cat = CATS.includes(url.searchParams.get('cat')) ? url.searchParams.get('cat') : '';
+    const tag = str(url.searchParams.get('tag') || '', 30).toLowerCase().replace(/[^\p{L}\p{N}_]/gu, '').replace(/_/g, '\\_');
+    const params = [uid];
+    let where = all ? (tab === 'done' ? "p.status='hal'" : 'TRUE') : tab === 'done' ? "p.status='hal'" : "p.status<>'hal'";
     // Plain questions live in their own FAQ list, not mixed into the main feed.
-    if (kind) where += ` AND p.kind='${kind}'`; else where += " AND p.kind<>'savol'";
-    const order = tab === 'new' ? 'p.created_at DESC' : tab === 'done' ? 'p.resolved_at DESC NULLS LAST' : 'votes DESC, p.created_at DESC';
+    if (kind) where += ` AND p.kind='${kind}'`; else if (!all) where += " AND p.kind<>'savol'";
+    if (cat) { params.push(cat); where += ` AND p.category=$${params.length}`; }
+    if (tag) { params.push('%#' + tag + '%'); where += ` AND (p.title || ' ' || coalesce(p.body,'')) ILIKE $${params.length}`; }
+    const order = tab === 'new' ? 'p.created_at DESC' : tab === 'done' ? 'p.resolved_at DESC NULLS LAST'
+      : tab === 'hot' ? '(count_votes + 1) / power(extract(epoch from (now() - p.created_at)) / 3600 + 2, 1.5) DESC, p.created_at DESC'
+      : 'votes DESC, p.created_at DESC';
     const r = await q(`SELECT p.id, p.kind, p.title, p.body, p.category, p.status, p.created_at, p.anon,
       CASE WHEN p.anon THEN NULL ELSE u.name END author, CASE WHEN p.anon THEN NULL ELSE u.knight_no END author_knight, CASE WHEN p.anon THEN NULL ELSE u.title END author_title,
       CASE WHEN p.anon THEN NULL ELSE u.role END author_role, CASE WHEN p.anon THEN NULL ELSE u.position END author_position, (NOT p.anon AND EXISTS(SELECT 1 FROM admins a WHERE a.user_id=p.author_id)) author_team,
@@ -2117,7 +2126,8 @@ async function route(req) {
       (SELECT coalesce(json_agg(ph.id ORDER BY ph.pos), '[]') FROM problem_photos ph WHERE ph.problem_id=p.id) photos,
       (p.dekanat_at IS NOT NULL) dekanat
       FROM problems p LEFT JOIN users u ON u.id=p.author_id
-      WHERE ${where} ORDER BY ${order} LIMIT 100`, [uid]);
+      CROSS JOIN LATERAL (SELECT count(*)::float count_votes FROM votes v WHERE v.problem_id=p.id) cv
+      WHERE ${where} ORDER BY ${order} LIMIT 100`, params);
     return json({ problems: r.rows, review_at: REVIEW_AT, dekanat_at: DEKANAT_AT });
   }
   if ((mm = p.match(/^\/api\/problems\/img\/(\d+)$/)) && m === 'GET') {
