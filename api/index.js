@@ -2102,7 +2102,7 @@ async function route(req) {
   if (p === '/api/jobs' && m === 'GET') {
     if (!(await q('SELECT 1 x FROM jobs LIMIT 1')).rowCount) await careerSync(true).catch(() => {});
     const jobs = (await q(`SELECT j.id, j.text, j.posted_at, j.tags, (SELECT count(*) FROM job_events e WHERE e.job_id=j.id AND e.kind='open')::int opens
-      FROM jobs j ORDER BY j.id DESC LIMIT 60`)).rows;
+      FROM jobs j WHERE ${JOB_SQL_OK} ORDER BY j.id DESC LIMIT 60`)).rows;
     const sub = validUid(uid) ? (await q('SELECT tags FROM job_subs WHERE user_id=$1', [uid])).rows[0] : null;
     return json({ jobs, topics: JOB_TOPICS.map(([k, l]) => ({ k, l })), subs: sub ? sub.tags : [], channel: JOB_CHANNEL });
   }
@@ -2591,6 +2591,12 @@ function jobTags(text) {
   return JOB_TOPICS.filter(([, , re]) => re.test(t)).map(([k]) => k);
 }
 const genLine = (l) => l.toLowerCase().replace(/job|opportunit(?:y|ies)|muu|career|karyera|vakansiya|vacancy|yangi|new|ish o.?rni|e.?lon|ish/g, '').replace(/[^\p{L}\p{N}]/gu, '').length < 4;
+// Only career posts: no service messages, no channel news unrelated to work.
+const JOB_SQL_OK = `length(j.text) >= 40 AND j.text !~* '(black ?kni?ght|saylov)' AND (cardinality(j.tags) > 0 OR j.text ~* '(job opportunity|vakansiya|vacancy|lavozim|xodim)')`;
+function jobOk(text) {
+  const t = String(text || '');
+  return t.length >= 40 && !/black ?kni?ght|saylov/i.test(t) && (jobTags(t).length > 0 || /job opportunity|vakansiya|vacancy|lavozim|xodim/i.test(t));
+}
 function jobTitle(text) {
   const lines = String(text || '').split('\n').map((s) => s.trim()).filter(Boolean);
   return (lines.find((l) => !genLine(l)) || lines[0] || '').slice(0, 140);
@@ -2610,7 +2616,7 @@ function parseChannel(html) {
     const tm = c.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/);
     if (!tm) continue;
     const text = tgDecode(tm[1]);
-    if (text.length < 15) continue;
+    if (!jobOk(text)) continue;
     const dt = (c.match(/<time datetime="([^"]+)"/) || [])[1] || null;
     out.push({ id, text: text.slice(0, 4000), posted_at: dt && !isNaN(Date.parse(dt)) ? dt : null });
   }
@@ -2635,15 +2641,17 @@ async function careerSync(force) {
     if (posts.length) {
       // The very first sync only fills the list; nobody gets messages about old posts.
       const first = !(await q('SELECT 1 x FROM jobs LIMIT 1')).rowCount;
+      // Rows go in as one JSON text: text[] params lose their line breaks on the way to Postgres.
       await q(`INSERT INTO jobs (id, text, posted_at, tags, notified)
-        SELECT x.id, x.text, x.posted_at, coalesce(string_to_array(nullif(x.tags, ''), ','), '{}'), ($5::bool OR coalesce(x.posted_at < now() - interval '12 hours', false))
-        FROM unnest($1::int[], $2::text[], $3::timestamptz[], $4::text[]) AS x(id, text, posted_at, tags)
+        SELECT x.id, x.text, x.posted_at, coalesce(ARRAY(SELECT json_array_elements_text(x.tags)), '{}'), ($2::bool OR coalesce(x.posted_at < now() - interval '12 hours', false))
+        FROM json_to_recordset($1::json) AS x(id int, text text, posted_at timestamptz, tags json)
         ON CONFLICT (id) DO UPDATE SET text=EXCLUDED.text, tags=EXCLUDED.tags, posted_at=coalesce(EXCLUDED.posted_at, jobs.posted_at), fetched_at=now() RETURNING 1 x`,
-      [posts.map((p) => p.id), posts.map((p) => p.text), posts.map((p) => p.posted_at), posts.map((p) => jobTags(p.text).join(',')), first]);
+      [JSON.stringify(posts.map((p) => ({ id: p.id, text: p.text, posted_at: p.posted_at, tags: jobTags(p.text) }))), first]);
     }
   }
   const h = +new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date());
   if (h < 9 || h >= 21) { res.paused = 'night'; return res; }
+  await q(`UPDATE jobs j SET notified=true WHERE NOT notified AND NOT (${JOB_SQL_OK}) RETURNING 1 x`);
   const fresh = (await q('SELECT id, text, tags FROM jobs WHERE NOT notified ORDER BY id LIMIT 10')).rows;
   const t0 = Date.now();
   for (const j of fresh) {
