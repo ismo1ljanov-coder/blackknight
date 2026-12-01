@@ -419,7 +419,7 @@ nav button.create svg{width:26px;height:26px}
 .scope button{height:38px;border:0;border-radius:10px;background:transparent;color:var(--muted);font:700 13px var(--font);cursor:pointer}
 .scope button[aria-pressed="true"]{background:var(--metal);color:#061024}
 :root[data-theme="uv"] .head .team{font-family:var(--crest);font-weight:700;letter-spacing:-.01em;font-size:20px}
-:root[data-theme="uv"] .head .logo{border-radius:11px;box-shadow:0 0 18px rgba(74,141,255,.35)}
+:root[data-theme="uv"] .logo,:root[data-theme="uv"] .head .logo{border:0;border-radius:0;background:none;box-shadow:none;object-fit:contain}
 :root[data-theme="uv"] .pagetitle h1{font-family:var(--crest);font-weight:700;letter-spacing:-.02em}
 :root[data-theme="uv"] .primary,:root[data-theme="uv"] .cta{color:#01061c}
 :root[data-theme="uv"] .glass{box-shadow:0 0 0 1px rgba(95,227,238,.06)}
@@ -454,7 +454,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-01.2';
+const BUILD = '2026-12-01.3';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -484,7 +484,7 @@ const UV = /univoice/i.test(location.hostname) || new URLSearchParams(location.s
 const BRAND = UV ? 'UniVoice' : 'Black Knight';
 const BRAND_TEAM = UV ? 'UniVoice jamoasi' : 'Black Knight Team';
 const LV = (n) => !UV || !n ? n : ({ 'Navkar': 'Boshlovchi', 'Ritsar': 'Faol', 'Qora ritsar': 'Lider' })[n] || n;
-const LOGO = UV ? 'uv-logo.jpg' : 'logo.jpg';
+const LOGO = UV ? 'uv-logo.png' : 'logo.jpg';
 if (UV) { try { document.querySelector('link[rel=icon]').href = LOGO; document.querySelector('nav [data-tab="ovoz"] span').textContent = 'Davra'; } catch (e) {} }
 const THEME_BG = { dark: '#050505', light: '#f6f1e5', uv: '#01061c' };
 function applyTheme(t) {
