@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#050505">
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="logo.jpg">
-<title>BlackKnight Admin</title>
+<title>UniVoice Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -153,6 +153,7 @@ const API = 'https://br-steep-haze-b9tabbet-api.compute.c-7.eu-central-1.aws.neo
 const TG = window.Telegram && window.Telegram.WebApp;
 if (TG) { try { TG.ready(); TG.expand(); TG.setHeaderColor && TG.setHeaderColor('#050505'); TG.setBackgroundColor && TG.setBackgroundColor('#050505'); } catch (e) {} }
 const TG_INIT = TG && TG.initData ? TG.initData : '';
+const LOGO = /univoice/i.test(location.hostname) ? 'uv-logo.png' : 'logo.jpg';
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: (k) => { try { localStorage.removeItem(k); } catch (e) {} } };
 let adminKey = store.get('bk_admin') || '';
 
@@ -187,6 +188,7 @@ async function api(path, opts = {}) {
   const headers = { 'content-type': 'application/json' };
   if (adminKey) headers['x-admin-key'] = adminKey;
   if (TG_INIT) headers['x-tg-init'] = TG_INIT;
+  else if (store.get('uv_token')) headers['x-uv-token'] = store.get('uv_token');
   const res = await fetch(API + path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
   let data = {}; try { data = await res.json(); } catch (e) {}
   if (!res.ok) { const err = new Error(data.error || 'Xatolik yuz berdi'); err.status = res.status; throw err; }
@@ -255,7 +257,7 @@ function hbars(rows, label, val, opts = {}) {
 function shell(inner) {
   const d = S.dash && S.dash.kpi;
   const badge = { posts: d ? d.problems_new : 0, market: d ? d.listings_hidden + d.listings_reported : 0, vacancy: S.apps ? S.apps.filter((a) => a.status === 'yangi').length : 0 };
-  return `<header class="top"><img src="logo.jpg" alt=""><div class="t"><div class="k">BlackKnight Club</div><h1>Admin panel</h1></div>
+  return `<header class="top"><img src="${LOGO}" alt=""><div class="t"><div class="k">UniVoice</div><h1>Admin panel</h1></div>
     <button class="ibtn" data-act="refresh" aria-label="Yangilash" title="Yangilash"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg></button>
     <a class="ibtn" href="./" title="Ilovaga qaytish" style="text-decoration:none">Ilova</a>
     ${adminKey && !TG_INIT ? '<button class="ibtn" data-act="logout">Chiqish</button>' : ''}</header>
@@ -508,7 +510,7 @@ const TEMPLATES = [
   ['Profil eslatmasi', 'Assalomu alaykum! 👋\n\nProfilingizni to‘ldirishga atigi 1 daqiqa kerak — yo‘nalish va bitta qiziqishingizni yozing.\n\nTo‘liq profil = *«Birinchi ritsar» ♞* nishoniga bir qadam yaqin.'],
   ['Yangi tadbir', '📣 *Yangi tadbir!*\n\n📅 Sana:\n⏰ Vaqt:\n📍 Joy:\n\nJoylar cheklangan — ilovada ro‘yxatdan o‘ting 👇'],
   ['Muammo hal bo‘ldi', '✅ *Ovozingiz natija berdi!*\n\nSiz ko‘targan muammo ma’muriyat bilan hal qilindi:\n«...»\n\nYana nima bezovta qiladi? Ilovada yozing — anonim ham mumkin.'],
-  ['Haftalik xulosa', '♟ *BlackKnight — hafta xulosasi*\n\n• yangi a’zo: \n• hal qilingan muammo: \n• eng ko‘p ovoz olgan: \n\nRahmat, ritsarlar!'],
+  ['Haftalik xulosa', '*UniVoice — hafta xulosasi*\n\n• yangi a’zo: \n• hal qilingan muammo: \n• eng ko‘p ovoz olgan: \n\nRahmat, faol talabalar!'],
 ];
 function viewSend() {
   const segs = S.segs, b = S.bc;
@@ -807,7 +809,7 @@ async function boot() {
   if (TG_INIT || adminKey) { try { ok = (await api('/api/admin/check')).admin; } catch (e) {} }
   if (!ok) {
     if (adminKey) { store.del('bk_admin'); adminKey = ''; }
-    $('#app').innerHTML = `<div class="login card"><img src="logo.jpg" alt=""><h1>Admin panel</h1>
+    $('#app').innerHTML = `<div class="login card"><img src="${LOGO}" alt=""><h1>Admin panel</h1>
       <p class="small muted">${TG_INIT ? 'Sizning Telegram akkauntingiz jamoada emas. Admin kaliti bilan kiring:' : 'Telegram ichida jamoa a’zosi sifatida avtomatik ochiladi. Brauzerda — admin kaliti bilan:'}</p>
       <form class="form" id="loginform"><input class="in" name="key" type="password" placeholder="Admin kaliti" autocomplete="current-password" required><button class="btn" style="height:44px">Kirish</button><div id="lerr" class="small" style="color:var(--red)" role="alert"></div></form></div>`;
     return;
