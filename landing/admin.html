@@ -8,7 +8,7 @@
 <link rel="icon" href="logo.jpg">
 <title>UniVoice Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@600&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{
@@ -58,6 +58,8 @@ button{cursor:pointer}
   .snav button[aria-current="page"]{background:var(--gold-bg)}
   .snav .n{position:static;margin-left:auto}
 }
+.top .k.wm{font-family:"Unbounded",var(--font);font-size:13px;letter-spacing:0;text-transform:none;font-weight:600;color:#fff}
+.wm .wv{background:var(--metal);-webkit-background-clip:text;background-clip:text;color:transparent}
 .card{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:16px;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);min-width:0}
 .card h2{margin:0 0 12px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);font-weight:700;display:flex;align-items:center;gap:8px}
 .card h2 .sp{flex:1}
@@ -295,7 +297,7 @@ function shell(inner) {
   const secBadge = (s) => s[2].reduce((a, t) => a + (badge[t[0]] || 0), 0);
   const nav = `<nav class="snav" aria-label="Bo‘limlar">${SECTIONS.map((s) => `<button data-tab="${s[2][0][0]}"${s === sec ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[s[0]]}</svg><span>${s[1]}</span>${secBadge(s) ? `<span class="n">${secBadge(s)}</span>` : ''}</button>`).join('')}</nav>`;
   const subs = sec[2].length > 1 ? `<div class="subs" role="tablist">${sec[2].map(([k, l]) => `<button role="tab" aria-selected="${S.tab === k}" data-tab="${k}">${l}${badge[k] ? `<span class="n">${badge[k]}</span>` : ''}</button>`).join('')}</div>` : '';
-  return `${nav}<header class="top"><img src="${LOGO}" alt=""><div class="t"><div class="k">UniVoice</div><h1>${sec[0] === 'home' ? 'Admin panel' : esc(sec[1])}</h1></div>
+  return `${nav}<header class="top"><img src="${LOGO}" alt=""><div class="t"><div class="k wm"><span class="wu">Uni</span><span class="wv">Voice</span></div><h1>${sec[0] === 'home' ? 'Admin panel' : esc(sec[1])}</h1></div>
     <button class="ibtn" data-act="refresh" aria-label="Yangilash" title="Yangilash"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg></button>
     <a class="ibtn" href="./" title="Ilovaga qaytish" style="text-decoration:none">Ilova</a>
     ${adminKey && !TG_INIT ? '<button class="ibtn" data-act="logout">Chiqish</button>' : ''}</header>
