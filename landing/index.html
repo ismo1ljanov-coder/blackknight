@@ -433,7 +433,8 @@ nav button.create svg{width:26px;height:26px}
 .xchips{display:flex;gap:6px;flex-wrap:wrap}.xtools{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
 .vbots{display:flex;gap:8px;overflow-x:auto}.vbot{flex:none;width:92px;height:120px;border-radius:12px;border:2px solid var(--line);background:#000;position:relative;overflow:hidden;padding:0;cursor:pointer;color:#fff}
 .vbot img{width:100%;height:100%;object-fit:cover;display:block}.vbot span{font-size:28px;display:grid;place-items:center;height:100%}.vbot b{position:absolute;left:6px;bottom:4px;font-size:11px;text-shadow:0 1px 2px #000}
-.vbot[aria-pressed="true"]{border-color:#3fe3f2}
+.vbot[aria-pressed="true"]{border-color:#3fe3f2;box-shadow:0 0 0 3px rgba(63,227,242,.35)}
+.vbot[aria-pressed="true"]::after{content:'✓';position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:#3fe3f2;color:#061024;font-weight:900;font-size:13px;display:grid;place-items:center}
 .vpick{position:relative;max-width:260px}.vpick video{width:100%;border-radius:12px;background:#000;display:block}
 .vpick button{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;cursor:pointer}
 .xv.gold{background:linear-gradient(135deg,#f6d98a,#d9a640);color:#3a2604}
@@ -510,7 +511,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-03.3';
+const BUILD = '2026-12-03.4';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -2360,8 +2361,8 @@ function newPostSheetUV() {
     file.addEventListener('change', async () => { const list = [...file.files].slice(0, 3 - photos.length); file.value = ''; for (const f of list) { try { photos.push(await shrinkPhoto(f)); drawPics(); } catch (err) { toast(err.message); } } });
     // video: from phone, or one sent to the bot
     const vbox = $('#xp-vid', el), vbot = $('#xp-vbot', el), vin = $('#xp-vfile', el);
-    const drawBot = () => { vbot.innerHTML = botVids.length && !vfile ? `<div class="small" style="margin-bottom:6px">Botga yuborgan videolaringiz:</div><div class="vbots">${botVids.map((v) => `<button type="button" class="vbot" data-vb="${v.id}" aria-pressed="${vbotId === v.id}">${v.t ? `<img src="${vidPoster(v)}" alt="">` : '<span>🎬</span>'}<b>${v.duration ? v.duration + ' s' : 'video'}</b></button>`).join('')}</div>` : ''; };
-    const loadBot = async () => { try { botVids = (await api(`/api/media/mine?uid=${encodeURIComponent(uid)}`)).videos || []; drawBot(); } catch (e) {} };
+    const drawBot = () => { vbot.innerHTML = botVids.length && !vfile ? `<div class="small" style="margin-bottom:6px">Botga yuborgan videongiz — ${vbotId ? '<b style="color:#3fe3f2">✓ postga qo‘shiladi</b>' : 'qo‘shish uchun bosing'}:</div><div class="vbots">${botVids.map((v) => `<button type="button" class="vbot" data-vb="${v.id}" aria-pressed="${vbotId === v.id}">${v.t ? `<img src="${vidPoster(v)}" alt="">` : '<span>🎬</span>'}<b>${v.duration ? v.duration + ' s' : 'video'}</b></button>`).join('')}</div>` : ''; };
+    const loadBot = async () => { try { botVids = (await api(`/api/media/mine?uid=${encodeURIComponent(uid)}`)).videos || []; if (botVids.length && !vbotId && !vfile) vbotId = botVids[0].id; drawBot(); } catch (e) {} };
     loadBot();
     vbot.addEventListener('click', (e) => { const b = e.target.closest('[data-vb]'); if (!b) return; vbotId = vbotId === +b.dataset.vb ? null : +b.dataset.vb; drawBot(); });
     const drawV = () => { vbox.innerHTML = vfile ? `<div class="vpick"><video src="${URL.createObjectURL(vfile)}" muted playsinline controls></video><button type="button" data-vrm aria-label="Videoni olib tashlash">✕</button></div>` : ''; if (vfile) vbotId = null; drawBot(); };
