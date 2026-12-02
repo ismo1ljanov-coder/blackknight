@@ -156,11 +156,11 @@ async function tg(method, payload, token) {
   return r.json();
 }
 
-const START_TEXT = `Assalomu alaykum! Bu — UniVoice, Millat Umidi talabalari platformasi.
+const START_TEXT = `Assalomu alaykum! Bu — UniVoice, talabalar ijtimoiy tarmog‘i.
 
-📝 Muammoni yozing — ovoz to‘plasa, ma’muriyatga olib chiqamiz
-🤝 Kerakli odamni toping, bilim almashing
-♞ Profilni to‘ldiring va kanalga obuna bo‘ling — «Ritsar» nishonini oling
+💬 Davra — yozing, kuzating, layk va repost qiling. #muammo ovoz to‘plasa, dekanatga yetkazamiz
+📅 Tadbirlar, klublar va volontyorlik
+💼 Karyera — sizga mos ish chiqsa, bot o‘zi xabar beradi
 
 👇 Ilovani oching`;
 

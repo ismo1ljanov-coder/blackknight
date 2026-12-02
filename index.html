@@ -416,6 +416,8 @@ nav button.create svg{width:26px;height:26px}
 .xm{font-size:13px;color:var(--dim)}
 .xfollow{margin-left:auto;height:28px;padding:0 12px;border-radius:999px;border:1px solid #3fe3f2;background:none;color:#3fe3f2;font:800 12px var(--font);cursor:pointer}
 .xsub{font-size:12px;color:var(--dim);margin-top:-3px}
+.xpost .titlebtn{display:block;width:100%;text-align:left;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;border-radius:0;box-shadow:none}
+.xpost button.thumb{background:none}
 .xt{display:flex;flex-direction:column;gap:3px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
 .xt b{font-weight:700}.xt span{color:var(--muted);white-space:pre-wrap}
 .xpost .thumb{display:block;position:relative;width:100%;height:190px;border-radius:16px;object-fit:cover;border:0;padding:0;background:rgba(var(--wh),.05)}
@@ -488,7 +490,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-02.3';
+const BUILD = '2026-12-02.4';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -1119,7 +1121,8 @@ function photoViewer(ids, start, urlFn = imgUrl) {
   v.querySelector('button').addEventListener('click', () => v.remove());
 }
 function openTg(link) { if (TG && TG.openTelegramLink && link.startsWith('https://t.me/')) TG.openTelegramLink(link); else window.open(link, '_blank'); }
-const firstName = (n) => String(n || 'Talaba').trim().split(/\s+/)[0];
+// Uzbek names are often saved surname-first ("Ismoiljanov Abdurahmon"): skip a leading surname.
+const firstName = (n) => { const w = String(n || 'Talaba').trim().split(/\s+/); return w.length > 1 && /(ov|ova|ev|eva|iy|yeva|yev|zoda|xo‘jayev)$/i.test(w[0]) && !/(ov|ova|ev|eva)$/i.test(w[1]) ? w[1] : w[0]; };
 
 // Shrinks a photo on the phone before upload: longest side ≤ 1080px, JPEG.
 function shrinkPhoto(file) {
