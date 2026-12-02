@@ -428,6 +428,9 @@ nav button.create svg{width:26px;height:26px}
 .xact .rp[aria-pressed="true"]{color:#7fe8c4}.xact .lk[aria-pressed="true"]{color:#ff8fa8}
 .xact svg{width:17px;height:17px}
 .xvid{display:block;width:100%;max-height:420px;border-radius:16px;background:#000}
+.xcwrap{display:flex;gap:10px;align-items:flex-start}.xcwrap .pava{width:40px;height:40px;flex:none}
+.xcwrap textarea{flex:1;min-height:120px;border:0;background:transparent;color:var(--fg);font:500 17px/1.5 var(--font);resize:vertical;outline:none;padding:8px 0}
+.xchips{display:flex;gap:6px;flex-wrap:wrap}.xtools{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
 .vbots{display:flex;gap:8px;overflow-x:auto}.vbot{flex:none;width:92px;height:120px;border-radius:12px;border:2px solid var(--line);background:#000;position:relative;overflow:hidden;padding:0;cursor:pointer;color:#fff}
 .vbot img{width:100%;height:100%;object-fit:cover;display:block}.vbot span{font-size:28px;display:grid;place-items:center;height:100%}.vbot b{position:absolute;left:6px;bottom:4px;font-size:11px;text-shadow:0 1px 2px #000}
 .vbot[aria-pressed="true"]{border-color:#3fe3f2}
@@ -507,7 +510,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-03.2';
+const BUILD = '2026-12-03.3';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -527,6 +530,7 @@ const KINDS = {
   muammo: { label: 'Muammo', many: 'Muammolar', ph: 'Masalan: Wi-Fi 3-qavatda ishlamaydi', bph: 'Qayerda, qachondan beri, kimga ta’sir qilyapti?', ok: 'Murojaat yuborildi' },
   savol: { label: 'Savol', many: 'FAQ · Savollar', ph: 'Masalan: Amaliy matematikadan 11-variantni kim yechdi?', bph: 'Savolingizni batafsilroq yozing', ok: 'Savol joylandi' },
   kerak: { label: 'Kerak', many: 'Kerak', ph: 'Masalan: Menga Figma o‘rgatadigan odam kerak', bph: 'Nima kerak, qachon, evaziga nima bera olasiz?', ok: 'Post joylandi' },
+  post: { label: 'Post', many: 'Postlar', ph: '', bph: '', ok: 'Joylandi' },
   elon: { label: 'E’lon', many: 'E’lonlar', ph: 'Masalan: Shanba kuni ochiq uchrashuv', bph: 'E’lon matni', ok: 'E’lon joylandi' },
 };
 const MONTHS = ['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];
@@ -705,7 +709,7 @@ function tagQuery(tag) {
 }
 function postTags(p) {
   const kind = KINDS[p.kind] ? p.kind : 'muammo';
-  const out = [kind];
+  const out = kind === 'post' ? [] : [kind];
   if (kind === 'muammo' && CTAG[p.category]) out.push(CTAG[p.category]);
   const txt = (p.title || '') + ' ' + (p.body || '');
   for (const m of txt.matchAll(/#([\p{L}\p{N}_]{2,30})/gu)) { const t = normTag(m[1]); if (t && !out.includes(t)) out.push(t); }
@@ -767,7 +771,7 @@ function viewOvoz() {
   const st = S.stats || { total: 0, progress: 0, done: 0, done_month: 0, votes: 0 };
   const showIssues = S.kind === '' || S.kind === 'muammo';
   const tabs = [['top', 'Dolzarb'], ['new', 'Yangi']].concat(showIssues ? [['done', 'Hal qilingan']] : []);
-  const kinds = [['', 'Hammasi']].concat(Object.keys(KINDS).map((k) => [k, KINDS[k].many]));
+  const kinds = [['', 'Hammasi']].concat(Object.keys(KINDS).filter((k) => k !== 'post').map((k) => [k, KINDS[k].many]));
   let list;
   if (S.problems === null) list = '<div class="skeleton"></div><div class="skeleton"></div>';
   else if (!S.problems.length) list = S.ptab === 'done'
@@ -2316,11 +2320,93 @@ function loginGate() {
 }
 
 
+// ---------- UV composer: X-style, one text box. Type comes from #muammo / #savol / #kerak; otherwise a plain post.
+function postKindOf(text) { const t = String(text || '').toLowerCase(); return /#muammo\b/.test(t) ? 'muammo' : /#savol\b/.test(t) ? 'savol' : /#kerak\b/.test(t) ? 'kerak' : 'post'; }
+function newPostSheetUV() {
+  if (!needProfile(newPostSheetUV)) return;
+  const canElon = S.leader || isAdmin;
+  const me = S.me || {};
+  let anon = false, asElon = false, vfile = null, vbotId = null, botVids = [];
+  const photos = [];
+  openSheet(sheetTop('Post yozish') + `
+    <form id="xp" style="display:flex;flex-direction:column;gap:12px" novalidate>
+      <div class="xcwrap">${avatar({ name: me.name, photo_url: me.photo_url })}<textarea id="xp-text" rows="5" maxlength="2100" placeholder="Nima gap? Muammo bo‘lsa #muammo, savol bo‘lsa #savol yozing"></textarea></div>
+      <div class="xchips" id="xp-tags">${['#muammo', '#savol', '#kerak'].map((t) => `<button type="button" class="chip" data-addtag="${t}">${t}</button>`).join('')}</div>
+      <div class="pickers" id="xp-pics"></div><div id="xp-vid"></div><div id="xp-vbot"></div>
+      <input id="xp-file" type="file" accept="image/*" multiple hidden><input id="xp-vfile" type="file" accept="video/*" hidden>
+      <div class="xtools"><button type="button" class="btn ghost" id="xp-addpic">🖼 Rasm</button><button type="button" class="btn ghost" id="xp-addvid">🎬 Video</button><button type="button" class="btn ghost" id="xp-vtg">🤖 Bot orqali video</button></div>
+      <button type="button" class="toggle" id="xp-anon" role="switch" aria-checked="false" hidden><span style="flex:1"><b style="display:block">Anonim yuborish</b><span class="small">Ismingiz hech kimga, adminlarga ham ko‘rinmaydi. Kuniga 3 tagacha.</span></span><span class="sw" aria-hidden="true"></span></button>
+      ${canElon ? `<button type="button" class="toggle" id="xp-elon" role="switch" aria-checked="false"><span style="flex:1"><b style="display:block">E’lon sifatida</b><span class="small">${isAdmin ? esc(BRAND_TEAM) : '◇ yetakchi'} nomidan chiqadi</span></span><span class="sw" aria-hidden="true"></span></button>` : ''}
+      <div class="small" id="xp-kind"></div>
+      <div class="err" id="xp-err" role="alert"></div>
+      <button class="primary" type="submit">Joylash</button>
+    </form>`, (el) => {
+    const ta = $('#xp-text', el), anonBtn = $('#xp-anon', el), kindNote = $('#xp-kind', el);
+    const kindNow = () => (asElon ? 'elon' : postKindOf(ta.value));
+    const sync = () => {
+      const k = kindNow();
+      anonBtn.hidden = !(k === 'muammo' || k === 'savol'); if (anonBtn.hidden) { anon = false; anonBtn.setAttribute('aria-checked', 'false'); }
+      kindNote.textContent = k === 'muammo' ? '📌 Muammo sifatida joylanadi — ovoz yig‘adi' : k === 'savol' ? '❓ Savol sifatida joylanadi' : k === 'kerak' ? '🤝 «Kerak» e’loni — ismingiz ko‘rinadi, odamlar siz bilan bog‘lanadi' : k === 'elon' ? '📣 E’lon' : '';
+    };
+    ta.addEventListener('input', sync);
+    $('#xp-tags', el).addEventListener('click', (e) => { const b = e.target.closest('[data-addtag]'); if (!b) return; const t = b.dataset.addtag; if (!ta.value.toLowerCase().includes(t)) ta.value = (ta.value.trim() + ' ' + t).trim() + ' '; ta.focus(); sync(); });
+    anonBtn.addEventListener('click', () => { anon = !anon; anonBtn.setAttribute('aria-checked', anon); });
+    const eb = $('#xp-elon', el); if (eb) eb.addEventListener('click', () => { asElon = !asElon; eb.setAttribute('aria-checked', asElon); sync(); });
+    // photos
+    const pics = $('#xp-pics', el), file = $('#xp-file', el);
+    const drawPics = () => { pics.innerHTML = photos.map((ph, i) => `<div class="pick"><img src="${ph}" alt="Rasm ${i + 1}"><button type="button" data-rm="${i}" aria-label="Rasmni olib tashlash">✕</button></div>`).join(''); };
+    pics.addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (b) { photos.splice(+b.dataset.rm, 1); drawPics(); } });
+    $('#xp-addpic', el).addEventListener('click', () => { if (photos.length >= 3) return toast('3 tagacha rasm'); file.click(); });
+    file.addEventListener('change', async () => { const list = [...file.files].slice(0, 3 - photos.length); file.value = ''; for (const f of list) { try { photos.push(await shrinkPhoto(f)); drawPics(); } catch (err) { toast(err.message); } } });
+    // video: from phone, or one sent to the bot
+    const vbox = $('#xp-vid', el), vbot = $('#xp-vbot', el), vin = $('#xp-vfile', el);
+    const drawBot = () => { vbot.innerHTML = botVids.length && !vfile ? `<div class="small" style="margin-bottom:6px">Botga yuborgan videolaringiz:</div><div class="vbots">${botVids.map((v) => `<button type="button" class="vbot" data-vb="${v.id}" aria-pressed="${vbotId === v.id}">${v.t ? `<img src="${vidPoster(v)}" alt="">` : '<span>🎬</span>'}<b>${v.duration ? v.duration + ' s' : 'video'}</b></button>`).join('')}</div>` : ''; };
+    const loadBot = async () => { try { botVids = (await api(`/api/media/mine?uid=${encodeURIComponent(uid)}`)).videos || []; drawBot(); } catch (e) {} };
+    loadBot();
+    vbot.addEventListener('click', (e) => { const b = e.target.closest('[data-vb]'); if (!b) return; vbotId = vbotId === +b.dataset.vb ? null : +b.dataset.vb; drawBot(); });
+    const drawV = () => { vbox.innerHTML = vfile ? `<div class="vpick"><video src="${URL.createObjectURL(vfile)}" muted playsinline controls></video><button type="button" data-vrm aria-label="Videoni olib tashlash">✕</button></div>` : ''; if (vfile) vbotId = null; drawBot(); };
+    vbox.addEventListener('click', (e) => { if (e.target.closest('[data-vrm]')) { vfile = null; drawV(); } });
+    $('#xp-addvid', el).addEventListener('click', () => vin.click());
+    vin.addEventListener('change', async () => {
+      const f = vin.files[0]; vin.value = ''; if (!f) return;
+      if (f.size > 20 * 1024 * 1024) return toast('Video katta — uni @univoice_app_bot ga yuboring va «Bot orqali video»dan tanlang');
+      const d = await videoDuration(f); if (d > 61) return toast(`Video ${Math.round(d)} soniya — 1 daqiqagacha bo‘lsin`);
+      vfile = f; drawV();
+    });
+    $('#xp-vtg', el).addEventListener('click', () => { toast('Videoni botga yuboring, keyin shu yerga qayting'); const l = 'https://t.me/univoice_app_bot'; if (TG && TG.openTelegramLink) TG.openTelegramLink(l); else window.open(l, '_blank'); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.body.contains(vbot)) loadBot(); });
+    sync();
+    $('#xp', el).addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = $('#xp-err', el); err.textContent = '';
+      const text = ta.value.trim();
+      if (text.length < 3) { err.textContent = 'Biror narsa yozing'; ta.focus(); return; }
+      const lines = text.split('\n'); let title = lines[0].trim(), body = lines.slice(1).join('\n').trim();
+      if (title.length > 140) { body = (title.slice(140) + (body ? '\n' + body : '')).trim(); title = title.slice(0, 140); }
+      const kind = kindNow();
+      const btn = $('button[type=submit]', el); btn.disabled = true;
+      try {
+        let video_id = vbotId || undefined;
+        if (vfile) {
+          btn.textContent = 'Video yuklanmoqda…';
+          try { video_id = await uploadVideo(vfile); }
+          catch (ve) { throw new Error(/fetch|network|load/i.test(ve.message) ? 'Video telefondan yuklanmadi. Uni @univoice_app_bot ga yuboring va «Bot orqali video»dan tanlang — matningiz o‘chmaydi.' : ve.message); }
+        }
+        btn.textContent = 'Joylanmoqda…';
+        await api('/api/problems', { method: 'POST', body: { uid, kind, title, body, category: ((text.toLowerCase().match(/#([\p{L}\p{N}_]+)/gu) || []).map((h) => TAGCAT[h.slice(1)]).find(Boolean)) || 'Boshqa', anon, photos: kind === 'elon' ? [] : photos, video_id } });
+        closeSheet(); toast(kind === 'muammo' ? 'Joylandi — ovozlar yig‘ila boshlaydi' : 'Joylandi');
+        S.ptab = 'new'; S.kind = ''; S.tag = ''; S.tab = 'ovoz'; S.problems = null; render(); await loadProblems(); render();
+      } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = 'Joylash'; }
+    });
+  });
+}
+
 function newProblemSheet() {
+  if (UV) return newPostSheetUV();
   if (!needProfile(newProblemSheet)) return;
   const canElon = S.leader;
   let kind = S.kind && (S.kind !== 'elon' || canElon) ? S.kind : 'muammo', cat = 'Infratuzilma', anon = true;
-  const kindKeys = Object.keys(KINDS).filter((k) => k !== 'elon' || canElon);
+  const kindKeys = Object.keys(KINDS).filter((k) => k !== 'post' && (k !== 'elon' || canElon));
   openSheet(sheetTop('Post yozish') + `
     <form id="np" style="display:flex;flex-direction:column;gap:14px" novalidate>
       <div class="field">Post turi<div class="chips" id="np-kind">${kindKeys.map((k) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === kind}">${KINDS[k].label}</button>`).join('')}</div></div>

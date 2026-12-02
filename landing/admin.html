@@ -178,7 +178,7 @@ const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) 
 let adminKey = store.get('bk_admin') || '';
 
 const STATUS = { yangi: 'Yangi', qabul: 'Qabul qilindi', jarayonda: 'Jarayonda', hal: 'Hal qilindi' };
-const KIND = { muammo: 'Muammo', savol: 'Savol', kerak: 'Kerak', elon: 'E’lon' };
+const KIND = { muammo: 'Muammo', savol: 'Savol', kerak: 'Kerak', elon: 'E’lon', post: 'Post' };
 const CATS = ["O'quv jarayoni", 'Ustozlar bilan', 'Infratuzilma', 'Yotoqxona', 'Oshxona va bufet', 'Sport', 'Tadbirlar', 'Karyera va amaliyot', "Startap va g'oyalar", 'Hamkorlik va chegirma', 'Platforma (bot/sayt)', 'Huquq va adolat', 'Boshqa'];
 const MONTHS = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
 const WD = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
