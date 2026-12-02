@@ -9,7 +9,7 @@
 <title>UniVoice — universitet ovozi</title>
 <meta name="description" content="UniVoice — universitet ovozi: muammolar, tadbirlar, Skill Swap.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Unbounded:wght@600&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 /* Black Knight Glass: black ground, knight emblem watermark, warm-gold frosted cards, Cinzel crest type */
@@ -418,7 +418,9 @@ nav button.create svg{width:26px;height:26px}
 .scope{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--glass);border:1px solid var(--line);margin:4px 0 10px}
 .scope button{height:38px;border:0;border-radius:10px;background:transparent;color:var(--muted);font:700 13px var(--font);cursor:pointer}
 .scope button[aria-pressed="true"]{background:var(--metal);color:#061024}
-:root[data-theme="uv"] .head .team{font-family:var(--crest);font-weight:700;letter-spacing:-.01em;font-size:20px}
+:root[data-theme="uv"] .head .team{font-family:"Unbounded",var(--font);font-weight:600;letter-spacing:-.01em;font-size:19px;background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#fff}
+:root[data-theme="uv"] .head .team .wu{color:#fff}
+:root[data-theme="uv"] .head .team .wv{background:var(--metal-text);-webkit-background-clip:text;background-clip:text;color:transparent}
 :root[data-theme="uv"] .logo,:root[data-theme="uv"] .head .logo{border:0;border-radius:0;background:none;box-shadow:none;object-fit:contain}
 :root[data-theme="uv"] .pagetitle h1{font-family:var(--crest);font-weight:700;letter-spacing:-.02em}
 :root[data-theme="uv"] .primary,:root[data-theme="uv"] .cta{color:#01061c}
@@ -454,7 +456,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-01.4';
+const BUILD = '2026-12-02.1';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -565,7 +567,7 @@ function meButton() {
   const pic = me.photo_url ? `<img src="${esc(me.photo_url)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : esc((me.name || '♞').trim().charAt(0).toUpperCase());
   return `<button class="iconbtn meava" data-tab="profil" aria-label="Profil"${on ? ' aria-current="page"' : ''}>${pic}<span class="dot" id="reqdot"${(S.requests || []).length ? '' : ' hidden'}></span></button>`;
 }
-const head = (title, extra = '') => `<header class="head"><img class="logo" src="${LOGO}" alt="${UV ? 'UniVoice' : 'Black Knight Team'} logotipi"><div class="grow"><div class="team">${UV ? 'UniVoice' : 'Black Knight Team'}</div><div class="uni">Millat Umidi University</div></div>${extra}${meButton()}</header>
+const head = (title, extra = '') => `<header class="head"><img class="logo" src="${LOGO}" alt="${UV ? 'UniVoice' : 'Black Knight Team'} logotipi"><div class="grow"><div class="team">${UV ? '<span class="wu">Uni</span><span class="wv">Voice</span>' : 'Black Knight Team'}</div><div class="uni">Millat Umidi University</div></div>${extra}${meButton()}</header>
   <div class="pagetitle"><h1>${title}</h1><div class="rule" aria-hidden="true"><i></i></div></div>`;
 
 // ---------- data
@@ -670,7 +672,7 @@ function viewDavra() {
     : '<div class="glass empty"><b>Davra hali bo‘sh</b>Birinchi bo‘lib yozing: tepadagi «Davraga yozing» maydonini bosing.</div>';
   else list = S.problems.map(davraCard).join('');
   const sorts = [['hot', 'Dolzarb'], ['new', 'Yangi'], ['top', 'Top']];
-  return `<header class="head"><img class="logo" src="${LOGO}" alt="UniVoice logotipi"><div class="grow"><div class="team">UniVoice</div><div class="uni">Millat Umidi University</div></div>${meButton()}</header>` + offlineNote() + `
+  return `<header class="head"><img class="logo" src="${LOGO}" alt="UniVoice logotipi"><div class="grow"><div class="team"><span class="wu">Uni</span><span class="wv">Voice</span></div><div class="uni">Millat Umidi University</div></div>${meButton()}</header>` + offlineNote() + `
   <button class="compose" data-act="new"><span aria-hidden="true">✎</span><span class="ct">Davraga yozing…</span><span class="ch">#muammo #savol</span></button>
   <div class="usort" role="group" aria-label="Saralash">
     ${sorts.map(([k, l]) => `<button data-ptab="${k}" aria-pressed="${S.ptab === k}">${l}</button>`).join('')}
