@@ -1,3 +1,3 @@
-const S='99ca9011d4c7d38ab931046773457eb49a64f9aa',U=['https://raw.githubusercontent.com/ismo1ljanov-coder/blackknight/'+S+'/api/index.js','https://cdn.jsdelivr.net/gh/ismo1ljanov-coder/blackknight@'+S+'/api/index.js'];let m;
+const S='040b70b21c27bc0cadbf860ed394122985cc1b97',U=['https://raw.githubusercontent.com/ismo1ljanov-coder/blackknight/'+S+'/api/index.js','https://cdn.jsdelivr.net/gh/ismo1ljanov-coder/blackknight@'+S+'/api/index.js'];let m;
 async function load(){for(const u of U){try{const r=await fetch(u);if(r.ok){const t=await r.text();return (await import('data:text/javascript;base64,'+Buffer.from(t).toString('base64'))).default}}catch(e){}}throw new Error('code fetch failed')}
 export default{async fetch(q){try{m=m||load();return (await m).fetch(q)}catch(e){m=null;return new Response(JSON.stringify({error:'Server yuklanmoqda, qayta urinib ko‘ring'}),{status:503,headers:{'content-type':'application/json','access-control-allow-origin':'*'}})}}};
