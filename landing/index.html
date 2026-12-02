@@ -430,6 +430,17 @@ nav button.create svg{width:26px;height:26px}
 .xvid{display:block;width:100%;max-height:420px;border-radius:16px;background:#000}
 .vpick{position:relative;max-width:260px}.vpick video{width:100%;border-radius:12px;background:#000;display:block}
 .vpick button{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;cursor:pointer}
+.xv.gold{background:linear-gradient(135deg,#f6d98a,#d9a640);color:#3a2604}
+.gate{min-height:calc(100vh - 40px);display:flex;flex-direction:column;gap:14px;padding:28px 4px 24px;max-width:480px;margin:0 auto}
+.gate .logo{width:72px;height:72px;align-self:center}
+.gate h2{margin:6px 0 0;font-size:22px;line-height:1.25}
+.gate .small{margin-top:-6px}
+.gdots{display:flex;gap:6px;justify-content:center}.gdots i{width:28px;height:4px;border-radius:2px;background:rgba(var(--wh),.15)}.gdots i.on{background:#3fe3f2}
+.gopts{display:flex;flex-direction:column;gap:8px}.gopts.row{flex-direction:row;flex-wrap:wrap}
+.gopt{min-height:46px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--glass);color:var(--fg);font:600 15px var(--font);text-align:left;cursor:pointer}
+.gopts.row .gopt{flex:1 1 30%;text-align:center}
+.gopt[aria-pressed="true"]{border-color:#3fe3f2;background:rgba(63,227,242,.12)}
+.gnav{display:flex;gap:10px;margin-top:auto;padding-top:8px}.gnav .primary{flex:1}
 .xstats{display:flex;gap:16px;justify-content:center;font-size:13px;color:var(--muted)}.xstats b{color:var(--fg)}
 .compose{display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--muted);font:600 14px var(--font);text-align:left;cursor:pointer}
 .compose .ct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -493,7 +504,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-02.5';
+const BUILD = '2026-12-02.6';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -713,7 +724,7 @@ function davraCard(p) {
     ${p.repost_by ? `<div class="xrp">↻ ${esc(p.repost_by)} repost qildi</div>` : ''}
     <div class="xrow">${av}
     <div class="xb">
-      <div class="xh"><span class="xn">${person ? `<button class="linkname" data-person="${esc(person)}">${whoOf(p)}</button>` : whoOf(p)}</span>${(person && p.author_knight) || p.anon_verified ? '<span class="xv" title="Tasdiqlangan talaba" aria-label="Tasdiqlangan talaba">✓</span>' : ''}<span class="xm">· ${ago(p.created_at)}</span>
+      <div class="xh"><span class="xn">${person ? `<button class="linkname" data-person="${esc(person)}">${whoOf(p)}</button>` : whoOf(p)}</span>${person && p.author_knight ? `<span class="xv gold" title="Asoschi a’zo #${p.author_knight}" aria-label="Asoschi a’zo">✓</span>` : ''}<span class="xm">· ${ago(p.created_at)}</span>
         ${canFollow ? `<button class="xfollow" data-follow="${esc(person)}">Kuzatish</button>` : ''}</div>
       ${sub ? `<div class="xsub">${esc(sub)}</div>` : ''}
       <button class="titlebtn" data-open="${p.id}"><div class="xt"><b>${esc(p.title)}</b>${body ? `<span>${esc(body.slice(0, 240))}${body.length > 240 ? '…' : ''}</span>` : ''}</div></button>
@@ -1399,7 +1410,7 @@ function viewProfil() {
     ${S.team ? '<span class="pill knpill">◆ Jamoa</span>' : ''}
     ${me.role === 'volunteer' ? '<span class="pill knpill">✧ Volontyor</span>' : ''}
     ${me.role === 'leader' ? `<span class="pill ldpill">◇ ${esc(me.position || 'Yetakchi')}</span>` : ''}
-    ${me.knight_no ? (UV ? '<span class="pill knpill">✓ Tasdiqlangan talaba</span>' : `<span class="pill knpill">♞ Birinchi ritsar #${me.knight_no}</span>`) : ''}
+    ${me.knight_no ? (UV ? `<span class="pill knpill">✦ Asoschi a’zo #${me.knight_no}</span>` : `<span class="pill knpill">♞ Birinchi ritsar #${me.knight_no}</span>`) : ''}
     <div class="small">${esc([me.major, me.year && me.year + '-kurs'].filter(Boolean).join(' · ') || 'Yo‘nalish ko‘rsatilmagan')}</div>
     ${interests ? `<div class="chips">${interests}</div>` : ''}
     <div class="nums"><div><b>${ms.problems}</b><span>murojaat</span></div><div><b>${ms.votes}</b><span>ovoz</span></div><div><b>${ms.events}</b><span>tadbir</span></div></div>
@@ -2046,8 +2057,68 @@ function viewKoproq() {
   </section>`;
 }
 
+// ---------- Kirish: univer → yo‘nalish → kurs (majburiy, UV). HEMIS yo‘q, shuning uchun talaba o‘zi tanlaydi.
+const UNIS = ['Millat Umidi University', 'TDIU (Toshkent davlat iqtisodiyot universiteti)', 'O‘zbekiston davlat jahon tillari universiteti', 'Kimyo International University', 'Webster University in Tashkent', 'Westminster International University', 'Inha University in Tashkent', 'Turin Polytechnic University'];
+const MU = UNIS[0];
+const needsUni = (me) => !me || !me.university || !String(me.major || '').trim() || !String(me.year || '').trim();
+function uniGate() {
+  return new Promise((resolve) => {
+    const me = S.me || {};
+    const known = UNIS.includes(me.university);
+    S.gate = { resolve, step: me.university ? (String(me.major || '').trim() ? 3 : 2) : 1, uni: known ? me.university : me.university ? 'Boshqa' : '', uniOther: known ? '' : me.university || '', major: me.major || '', year: me.year || '' };
+    render();
+  });
+}
+function viewGate() {
+  const g = S.gate, isMU = g.uni === MU;
+  const dots = [1, 2, 3].map((i) => `<i class="${i <= g.step ? 'on' : ''}"></i>`).join('');
+  let body;
+  if (g.step === 1) body = `<h2>Qaysi universitetda o‘qiysiz?</h2><p class="small">Davrada sizning univeringiz postlari chiqadi.</p>
+    <div class="gopts">${UNIS.concat('Boshqa').map((u) => `<button type="button" class="gopt" data-guni="${esc(u)}" aria-pressed="${g.uni === u}">${esc(u)}</button>`).join('')}</div>
+    ${g.uni === 'Boshqa' ? `<label class="field">Universitet nomi<input id="g-unio" maxlength="80" value="${esc(g.uniOther)}" placeholder="To‘liq nomini yozing"></label>` : ''}`;
+  else if (g.step === 2) body = `<h2>Yo‘nalishingiz?</h2><p class="small">${esc(g.uni === 'Boshqa' ? g.uniOther : g.uni)}</p>
+    ${isMU ? `<div class="gopts">${MAJORS.concat('Boshqa').map((m) => `<button type="button" class="gopt" data-gmaj="${esc(m)}" aria-pressed="${g.major === m || (m === 'Boshqa' && g.major && !MAJORS.includes(g.major))}">${esc(m)}</button>`).join('')}</div>` : ''}
+    ${!isMU || (g.major && !MAJORS.includes(g.major)) || g.majOther ? `<label class="field">Yo‘nalish nomi<input id="g-maj" maxlength="80" value="${esc(MAJORS.includes(g.major) ? '' : g.major === 'Boshqa' ? '' : g.major)}" placeholder="Masalan: Iqtisodiyot"></label>` : ''}`;
+  else body = `<h2>Nechanchi kurs?</h2><p class="small">${esc(g.major)}</p>
+    <div class="gopts row">${['1', '2', '3', '4', 'Magistratura'].map((y) => `<button type="button" class="gopt" data-gyear="${y}" aria-pressed="${String(g.year) === y}">${/^\d$/.test(y) ? y + '-kurs' : y}</button>`).join('')}</div>`;
+  return `<section class="gate"><img class="logo" src="${LOGO}" alt="UniVoice logotipi"><div class="gdots" aria-label="${g.step}-qadam, 3 tadan">${dots}</div>${body}
+    <div class="err" id="g-err" role="alert"></div>
+    <div class="gnav">${g.step > 1 ? '<button type="button" class="btn ghost" data-gback>Orqaga</button>' : ''}<button type="button" class="primary" data-gnext>${g.step === 3 ? 'Boshlash' : 'Davom etish'}</button></div></section>`;
+}
+function mountGate() {
+  const app = $('#app'), g = S.gate;
+  app.onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const err = (t) => { const x = $('#g-err', app); if (x) x.textContent = t; };
+    const keep = () => { const uo = $('#g-unio', app), mj = $('#g-maj', app); if (uo) g.uniOther = uo.value.trim(); if (mj) g.major = mj.value.trim(); };
+    if (b.dataset.guni) { g.uni = b.dataset.guni; if (g.uni !== MU && MAJORS.includes(g.major)) g.major = ''; render(); return; }
+    if (b.dataset.gmaj) { if (b.dataset.gmaj === 'Boshqa') { g.majOther = true; g.major = ''; } else { g.majOther = false; g.major = b.dataset.gmaj; } render(); return; }
+    if (b.dataset.gyear) { g.year = b.dataset.gyear; render(); return; }
+    if (b.dataset.gback !== undefined) { keep(); g.step--; render(); return; }
+    if (b.dataset.gnext !== undefined) {
+      keep();
+      if (g.step === 1) { if (!g.uni || (g.uni === 'Boshqa' && g.uniOther.length < 3)) return err('Universitetni tanlang'); g.step = 2; render(); return; }
+      if (g.step === 2) { if (!g.major || g.major.length < 2) return err('Yo‘nalishni tanlang yoki yozing'); g.step = 3; render(); return; }
+      if (!g.year) return err('Kursni tanlang');
+      b.disabled = true;
+      const me = S.me || {};
+      const tgName = TG && TG.initDataUnsafe && TG.initDataUnsafe.user ? [TG.initDataUnsafe.user.first_name, TG.initDataUnsafe.user.last_name].filter(Boolean).join(' ') : '';
+      try {
+        const r = await api('/api/me', { method: 'PUT', body: { uid, name: me.name || tgName || 'Talaba', university: g.uni === 'Boshqa' ? g.uniOther : g.uni, major: g.major, year: g.year,
+          interests: me.interests || [], teach: me.teach || '', learn: me.learn || '', contact: me.contact || 'request' } });
+        S.me = r.user; const done = g.resolve; S.gate = null; app.onclick = null;
+        store.set('bk_welcome', '1'); store.set('bk_onb', '1');
+        render(); toast('Xush kelibsiz! ' + (r.knight === 'awarded' ? `✦ Siz Asoschi a’zo #${r.user.knight_no}` : ''));
+        done();
+      } catch (x) { err(x.message); b.disabled = false; }
+    }
+  };
+}
+
 function render() {
   const app = $('#app');
+  const nav = $('nav'); if (nav) nav.hidden = !!S.gate;
+  if (S.gate) { app.innerHTML = viewGate(); mountGate(); return; }
   const y = window.scrollY;
   app.innerHTML = S.tab === 'ovoz' ? viewOvoz() : S.tab === 'odamlar' ? viewOdamlar() : S.tab === 'tadbirlar' ? viewTadbirlar() : S.tab === 'market' ? viewMarket() : S.tab === 'jamoa' ? viewJamoa() : S.tab === 'bolim' ? viewBolim() : S.tab === 'koproq' ? viewKoproq() : S.tab === 'karyera' ? viewKaryera() : S.tab === 'klublar' ? viewKlublar() : S.tab === 'volontyor' ? viewVolontyor() : viewProfil();
   window.scrollTo(0, y);
@@ -2138,6 +2209,7 @@ function profileSheet(required) {
     ${required ? '<div class="small">' + BRAND + ' platformasi. Ovoz berish va murojaat yozish uchun ismingizni kiriting.</div>' : ''}
     <form id="pf" style="display:flex;flex-direction:column;gap:14px" novalidate>
       <label class="field">Ism<input id="pf-name" maxlength="60" autocomplete="name" value="${esc(me.name || tgName)}" required></label>
+      ${UV ? `<label class="field">Universitet<select id="pf-uni">${UNIS.concat(UNIS.includes(me.university) || !me.university ? [] : [me.university]).map((u) => `<option ${u === (me.university || MU) ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>` : ''}
       <div class="two"><label class="field">Yo‘nalish<select id="pf-major-sel">${['', ...MAJORS, 'Boshqa'].map((m) => `<option value="${esc(m)}" ${(m === majorSel) ? 'selected' : ''}>${m ? esc(m) : '— tanlang —'}</option>`).join('')}</select>
         <input id="pf-major" maxlength="80" placeholder="Yo‘nalishingizni yozing" value="${esc(majorSel === 'Boshqa' ? me.major || '' : '')}" ${majorSel === 'Boshqa' ? '' : 'hidden'} style="margin-top:6px"></label>
       <label class="field">Kurs<select id="pf-year">${['', '1', '2', '3', '4', 'Magistratura'].map((y) => `<option value="${esc(y)}" ${String(me.year || '') === y ? 'selected' : ''}>${y ? (/^\d$/.test(y) ? y + '-kurs' : y) : '— tanlang —'}</option>`).join('')}${me.year && !['1', '2', '3', '4', 'Magistratura'].includes(String(me.year)) ? `<option value="${esc(me.year)}" selected>${esc(me.year)}</option>` : ''}</select></label></div>
@@ -2163,10 +2235,10 @@ function profileSheet(required) {
       const btn = $('button[type=submit]', el); btn.disabled = true;
       try {
         const msel = $('#pf-major-sel', el).value;
-        const r = await api('/api/me', { method: 'PUT', body: { uid, name, major: msel === 'Boshqa' ? $('#pf-major', el).value : msel, year: $('#pf-year', el).value,
+        const r = await api('/api/me', { method: 'PUT', body: { uid, name, university: ($('#pf-uni', el) || {}).value || '', major: msel === 'Boshqa' ? $('#pf-major', el).value : msel, year: $('#pf-year', el).value,
           interests: [...el.querySelectorAll('#pf-int [aria-pressed="true"]')].map((b) => b.textContent), teach: $('#pf-teach', el).value, learn: $('#pf-learn', el).value, contact: (el.querySelector('#pf-contact [aria-pressed="true"]') || {}).dataset?.c || 'request' } });
         S.me = r.user; closeSheet();
-        toast(r.knight === 'awarded' ? `♞ Tabriklaymiz! Siz Birinchi ritsar #${r.user.knight_no}` : r.knight === 'not-subscribed' ? (UV ? 'Saqlandi' : 'Saqlandi. Nishon uchun @blackknightsp kanaliga obuna bo‘ling') : r.knight === 'incomplete' ? 'Saqlandi. Nishon uchun yo‘nalish va kursni ham tanlang' : 'Profil saqlandi'); await Promise.all([loadMe(), loadMatches()]); render();
+        toast(r.knight === 'awarded' ? (UV ? `✦ Tabriklaymiz! Siz Asoschi a’zo #${r.user.knight_no}` : `♞ Tabriklaymiz! Siz Birinchi ritsar #${r.user.knight_no}`) : r.knight === 'not-subscribed' ? (UV ? 'Saqlandi' : 'Saqlandi. Nishon uchun @blackknightsp kanaliga obuna bo‘ling') : r.knight === 'incomplete' ? 'Saqlandi. Nishon uchun yo‘nalish va kursni ham tanlang' : 'Profil saqlandi'); await Promise.all([loadMe(), loadMatches()]); render();
         if (pendingAction) { const a = pendingAction; pendingAction = null; a(); }
       } catch (err) { $('#pf-err', el).textContent = err.message; btn.disabled = false; }
     });
@@ -2566,6 +2638,8 @@ const boot = async () => {
   render();
   await Promise.all([checkAdmin(), loadMe(), loadStats(), loadProblems()]);
   render();
+  let guestMode = false; try { guestMode = sessionStorage.getItem('uv_guest') === '1'; } catch (e) {}
+  if (UV && !S.offline && !guestMode && needsUni(S.me)) await uniGate();
   loadEvents().then(() => { if (S.tab === 'ovoz' && !$('.scrim')) render(); }); loadMatches(); loadPeople(); loadRequests(); loadContacts();
   // Deep links: ?startapp=job_<seat> opens that vacancy; #bolim opens the Head's desk.
   const sp = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('tgWebAppStartParam') || '';
