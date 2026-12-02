@@ -156,6 +156,18 @@ async function tg(method, payload, token) {
   return r.json();
 }
 
+const ANON_DAILY = 3, VIDEO_DAILY = 5, VIDEO_MAX_SEC = 60, VIDEO_MAX_BYTES = 20 * 1024 * 1024;
+async function isBlocked(uid) { return !!(await q('SELECT 1 x FROM users WHERE id=$1 AND blocked', [uid]).catch(() => ({ rowCount: 0 }))).rowCount; }
+// Telegram download paths live about an hour; keep them per isolate.
+const tgPathCache = new Map();
+async function tgFilePath(fid) {
+  const c = tgPathCache.get(fid);
+  if (c && Date.now() - c.at < 50 * 60000) return c.path;
+  const r = await tg('getFile', { file_id: fid }).catch(() => null);
+  const path = r && r.ok ? r.result.file_path : null;
+  if (path) tgPathCache.set(fid, { path, at: Date.now() });
+  return path;
+}
 const START_TEXT = `Assalomu alaykum! Bu — UniVoice, talabalar ijtimoiy tarmog‘i.
 
 💬 Davra — yozing, kuzating, layk va repost qiling. #muammo ovoz to‘plasa, dekanatga yetkazamiz
@@ -1818,7 +1830,8 @@ async function route(req) {
   const p = url.pathname.replace(/\/+$/, '') || '/';
   const m = req.method;
   let uid = url.searchParams.get('uid') || '';
-  const body = m === 'GET' ? {} : await req.json().catch(() => ({}));
+  // Video uploads come as raw bytes; everything else is JSON.
+  const body = m === 'GET' || p === '/api/media/video' ? {} : await req.json().catch(() => ({}));
 
   // A valid Telegram identity always wins over a client-chosen uid.
   if (p === '/api/auth/telegram' && m === 'POST') {
@@ -2172,7 +2185,8 @@ async function route(req) {
       (NOT p.anon AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id)) following,
       (SELECT count(*) FROM reposts r2 WHERE r2.problem_id=p.id)::int reposts,
       EXISTS(SELECT 1 FROM reposts r2 WHERE r2.problem_id=p.id AND r2.user_id=$1) reposted,
-      rb.name repost_by
+      rb.name repost_by, (p.anon AND u.knight_no IS NOT NULL) anon_verified,
+      (SELECT json_build_object('id', v.id, 'd', v.duration, 'w', v.width, 'h', v.height, 't', v.thumb_file_id IS NOT NULL) FROM problem_videos v WHERE v.problem_id=p.id ORDER BY v.id LIMIT 1) video
       FROM problems p LEFT JOIN users u ON u.id=p.author_id
       CROSS JOIN LATERAL (SELECT count(*)::float count_votes FROM votes v WHERE v.problem_id=p.id) cv
       LEFT JOIN LATERAL (SELECT ru.name, rp.created_at at FROM reposts rp JOIN follows f ON f.followee_id=rp.user_id AND f.follower_id=$1
@@ -2184,6 +2198,51 @@ async function route(req) {
     const r = await q('SELECT mime, data FROM problem_photos WHERE id=$1', [+mm[1]]);
     if (!r.rowCount) return new Response('not found', { status: 404, headers: CORS });
     return new Response(Buffer.from(r.rows[0].data, 'base64'), { headers: { 'content-type': r.rows[0].mime, 'cache-control': 'public, max-age=31536000, immutable', ...CORS } });
+  }
+  // ---- video: stored in Telegram (sent to the uploader's chat with the bot, then deleted there), streamed back through here
+  if (p === '/api/media/video' && m === 'POST') {
+    if (!validUid(uid) || !uid.startsWith('tg') || !(await userExists(uid))) return bad('Video yuklash uchun ilovani Telegram orqali oching', 401);
+    if (await isBlocked(uid)) return bad('Qoidabuzarlik sababli yuklash cheklangan', 403);
+    if ((await q("SELECT count(*)::int n FROM problem_videos WHERE user_id=$1 AND created_at > now() - interval '24 hours'", [uid])).rows[0].n >= VIDEO_DAILY && !admin) return bad(`Kuniga ${VIDEO_DAILY} tadan ko‘p video yuklab bo‘lmaydi`, 429);
+    const mime = (req.headers.get('content-type') || '').split(';')[0].trim();
+    if (!/^video\/(mp4|quicktime|webm|x-m4v|3gpp)$/.test(mime)) return bad('Faqat video fayl (mp4, mov, webm)');
+    const buf = await req.arrayBuffer().catch(() => null);
+    if (!buf || !buf.byteLength) return bad('Video kelmadi');
+    if (buf.byteLength > VIDEO_MAX_BYTES) return bad('Video 20 MB dan katta bo‘lmasin');
+    const fd = new FormData();
+    fd.append('chat_id', uid.slice(2));
+    fd.append('supports_streaming', 'true');
+    fd.append('disable_notification', 'true');
+    fd.append('video', new Blob([buf], { type: mime }), 'video.' + (mime.split('/')[1] === 'quicktime' ? 'mov' : mime.split('/')[1]));
+    const t = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendVideo`, { method: 'POST', body: fd }).then((x) => x.json()).catch(() => null);
+    if (!t || !t.ok) return bad(t && t.error_code === 403 ? 'Avval @' + BOT_USERNAME + ' botida «Start»ni bosing, keyin qayta yuklang' : 'Videoni yuklab bo‘lmadi, qayta urinib ko‘ring', 502);
+    const v = t.result.video || t.result.animation || t.result.document;
+    tg('deleteMessage', { chat_id: uid.slice(2), message_id: t.result.message_id }).catch(() => {});
+    if (!v) return bad('Videoni o‘qib bo‘lmadi');
+    if (v.duration && v.duration > VIDEO_MAX_SEC + 1) return bad(`Video ${VIDEO_MAX_SEC} soniyadan uzun bo‘lmasin`);
+    const r = await q('INSERT INTO problem_videos (user_id, file_id, thumb_file_id, duration, width, height, size, mime) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
+      [uid, v.file_id, (v.thumbnail || v.thumb || {}).file_id || null, v.duration || null, v.width || null, v.height || null, buf.byteLength, mime]);
+    return json({ id: r.rows[0].id, duration: v.duration || null }, 201);
+  }
+  if ((mm = p.match(/^\/api\/media\/(video|vthumb)\/(\d+)$/)) && m === 'GET') {
+    const v = (await q('SELECT file_id, thumb_file_id, mime FROM problem_videos WHERE id=$1', [+mm[2]])).rows[0];
+    const fid = v && (mm[1] === 'video' ? v.file_id : v.thumb_file_id);
+    if (!fid) return new Response('not found', { status: 404, headers: CORS });
+    const path = await tgFilePath(fid);
+    if (!path) return new Response('not found', { status: 404, headers: CORS });
+    const range = req.headers.get('range');
+    const up = await fetch(`https://api.telegram.org/file/bot${BOT_TOKEN}/${path}`, { headers: range ? { range } : {} });
+    if (!up.ok && up.status !== 206) { tgPathCache.delete(fid); return new Response('not found', { status: 404, headers: CORS }); }
+    const h = { ...CORS, 'content-type': mm[1] === 'video' ? (v.mime === 'video/quicktime' ? 'video/mp4' : v.mime || 'video/mp4') : 'image/jpeg', 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=86400' };
+    for (const k of ['content-length', 'content-range']) { const x = up.headers.get(k); if (x) h[k] = x; }
+    return new Response(up.body, { status: up.status, headers: h });
+  }
+  if ((mm = p.match(/^\/api\/admin\/problems\/(\d+)\/block$/)) && m === 'POST') {
+    if (!admin) return bad('forbidden', 403);
+    // Blocks the author without telling the admin who it is (anonymous posts stay anonymous).
+    const r = await q('UPDATE users SET blocked=true WHERE id=(SELECT author_id FROM problems WHERE id=$1) RETURNING 1 x', [+mm[1]]);
+    if (body.delete) await q('DELETE FROM problems WHERE id=$1 RETURNING 1 x', [+mm[1]]);
+    return json({ ok: !!r.rowCount });
   }
   // ---- social: follow a student, repost a post (both toggles)
   if (p === '/api/follow' && m === 'POST') {
@@ -2217,6 +2276,7 @@ async function route(req) {
     if (text.length < 2) return bad('Izoh yozing');
     const pr = (await q('SELECT author_id, title, kind, status, assigned_pos FROM problems WHERE id=$1', [id])).rows[0];
     if (!pr) return bad('Post topilmadi', 404);
+    if (await isBlocked(body.uid)) return bad('Qoidabuzarlik sababli izoh yozish cheklangan', 403);
     const recent = await q("SELECT count(*)::int n FROM problem_comments WHERE user_id=$1 AND created_at > now() - interval '1 hour'", [body.uid]);
     if (recent.rows[0].n >= 20 && !admin) return bad('Bir soatda 20 tadan ko‘p izoh yozib bo‘lmaydi', 429);
     // A team answer: full admins, or the Head the problem is routed to.
@@ -2246,6 +2306,9 @@ async function route(req) {
     const category = kind === 'muammo' ? (CATS.includes(body.category) ? body.category : 'Boshqa') : '';
     // "Kerak" posts need a real name so people can respond; announcements are signed by the club.
     const anon = (kind === 'muammo' || kind === 'savol') && !!body.anon;
+    if (await isBlocked(body.uid)) return bad('Qoidabuzarlik sababli post yozish cheklangan', 403);
+    if (anon && !admin && (await q("SELECT count(*)::int n FROM problems WHERE author_id=$1 AND anon AND created_at > now() - interval '24 hours'", [body.uid])).rows[0].n >= ANON_DAILY)
+      return bad(`Kuniga ${ANON_DAILY} tadan ko‘p anonim post yozib bo‘lmaydi. Ism bilan yozing yoki ertaga qayta urining`, 429);
     const recent = await q("SELECT count(*)::int n FROM problems WHERE author_id=$1 AND created_at > now() - interval '1 hour'", [body.uid]);
     if (recent.rows[0].n >= 5 && !admin) return bad('Bir soatda 5 tadan ko‘p post yozib bo‘lmaydi', 429);
     const r = await q('INSERT INTO problems (title,body,category,anon,author_id,kind) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
@@ -2253,6 +2316,7 @@ async function route(req) {
     await q('INSERT INTO votes VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING 1 x', [r.rows[0].id, body.uid]);
     // One photo per statement keeps each SQL request small.
     for (let i = 0; i < photos.length; i++) await q('INSERT INTO problem_photos (problem_id,pos,mime,data) VALUES ($1,$2,$3,$4) RETURNING 1 x', [r.rows[0].id, i, photos[i][1], photos[i][2]]);
+    if (Number.isInteger(body.video_id)) await q('UPDATE problem_videos SET problem_id=$1 WHERE id=$2 AND user_id=$3 AND problem_id IS NULL RETURNING 1 x', [r.rows[0].id, body.video_id, body.uid]);
     if (kind === 'muammo') { await ensurePositions(); await routeProblem(r.rows[0].id, category, body.uid, title).catch((e) => console.error('route', e)); }
     return json({ id: r.rows[0].id }, 201);
   }
