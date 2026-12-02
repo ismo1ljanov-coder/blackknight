@@ -719,6 +719,19 @@ async function tgWebhook(req) {
         ON CONFLICT DO NOTHING RETURNING 1 x`, [me, refId]);
     }
     const me = 'tg' + msg.from.id;
+    // A video sent to the bot is kept for the sender's next Davra post (no upload size issues this way).
+    const vid = msg.video || (msg.document && /^video\//.test(msg.document.mime_type || '') ? msg.document : null) || msg.video_note;
+    if (vid) {
+      const openUrl = WEBAPP_URL ? WEBAPP_URL.replace(/[?#].*$/, '') + '?open=post' : '';
+      const kb = openUrl ? { inline_keyboard: [[{ text: '✍️ Post yozish', web_app: { url: openUrl } }]] } : undefined;
+      if (vid.duration && vid.duration > VIDEO_MAX_SEC + 1) { await tg('sendMessage', { chat_id: msg.chat.id, text: `Video ${vid.duration} soniya. Davraga 1 daqiqagacha video qo‘yiladi — qisqartirib qayta yuboring.` }); return json({ ok: true }); }
+      if (vid.file_size && vid.file_size > VIDEO_MAX_BYTES) { await tg('sendMessage', { chat_id: msg.chat.id, text: 'Video 20 MB dan katta. Sifatini pastroq qilib qayta yuboring.' }); return json({ ok: true }); }
+      if (!(await userExists(me))) { await tg('sendMessage', { chat_id: msg.chat.id, text: 'Avval ilovani bir marta oching va profilni to‘ldiring, keyin videoni qayta yuboring.', reply_markup: kb }); return json({ ok: true }); }
+      await q('INSERT INTO problem_videos (user_id, file_id, thumb_file_id, duration, width, height, size, mime) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING 1 x',
+        [me, vid.file_id, (vid.thumbnail || vid.thumb || {}).file_id || null, vid.duration || null, vid.width || vid.length || null, vid.height || vid.length || null, vid.file_size || null, vid.mime_type || 'video/mp4']);
+      await tg('sendMessage', { chat_id: msg.chat.id, text: '✅ Video saqlandi.\n\nEndi post yozing — video «🎬 Video» qismida tayyor turadi, bitta bosishda qo‘shiladi.', reply_markup: kb });
+      return json({ ok: true });
+    }
     if (text.startsWith('/start')) await q(`INSERT INTO bot_starts (user_id) VALUES ($1) ON CONFLICT (user_id) DO UPDATE SET last_at=now() RETURNING 1 x`, [me]).catch(() => {});
     // Club link: t.me/<bot>?start=club_<id> — tapping it makes you a member right away.
     const clm = text.match(/^\/start\s+club_(\d+)/);
@@ -2225,6 +2238,11 @@ async function route(req) {
     const r = await q('INSERT INTO problem_videos (user_id, file_id, thumb_file_id, duration, width, height, size, mime) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
       [uid, v.file_id, (v.thumbnail || v.thumb || {}).file_id || null, v.duration || null, v.width || null, v.height || null, buf.byteLength, mime]);
     return json({ id: r.rows[0].id, duration: v.duration || null }, 201);
+  }
+  if (p === '/api/media/mine' && m === 'GET') {
+    if (!validUid(uid)) return json({ videos: [] });
+    const r = await q("SELECT id, duration, (thumb_file_id IS NOT NULL) t FROM problem_videos WHERE user_id=$1 AND problem_id IS NULL AND created_at > now() - interval '2 days' ORDER BY id DESC LIMIT 5", [uid]);
+    return json({ videos: r.rows });
   }
   if ((mm = p.match(/^\/api\/media\/(video|vthumb)\/(\d+)$/)) && m === 'GET') {
     const v = (await q('SELECT file_id, thumb_file_id, mime FROM problem_videos WHERE id=$1', [+mm[2]])).rows[0];
