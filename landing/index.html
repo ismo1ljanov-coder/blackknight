@@ -4,10 +4,15 @@
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#050505">
+<meta name="theme-color" content="#0a1033">
 <link rel="icon" href="logo.jpg">
 <title>UniVoice — universitet ovozi</title>
-<meta name="description" content="UniVoice — universitet ovozi: muammolar, tadbirlar, Skill Swap.">
+<meta name="description" content="UniVoice — talabalar uchun ijtimoiy tarmoq: Davra, klublar, tadbirlar, volontyorlik va karyera.">
+<meta property="og:title" content="UniVoice — talabalar ijtimoiy tarmog‘i">
+<meta property="og:description" content="Yozing, kuzating, savol bering. Klublar, tadbirlar, karyera — hammasi bir joyda.">
+<meta property="og:image" content="https://univoice.uz/uv-logo.png">
+<meta property="og:url" content="https://univoice.uz">
+<meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Fredoka:wght@600&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -511,7 +516,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-03.4';
+const BUILD = '2026-12-03.5';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -571,6 +576,8 @@ const TG_USER = TG && TG.initDataUnsafe && TG.initDataUnsafe.user;
 // Website: a session token from Telegram Login stands in for the Mini App's initData.
 const UV_TOKEN = !TG_INIT ? store.get('uv_token') : '';
 const WEB_LOGIN = UV && !TG_INIT;
+// Signed in on the website through Telegram Login: a verified Telegram identity, same rights as inside the bot.
+const TG_ID = !!TG_INIT || !!UV_TOKEN;
 let uid = TG_USER && TG_INIT ? 'tg' + TG_USER.id : UV_TOKEN && store.get('uv_uid') ? store.get('uv_uid') : store.get('bk_uid');
 if (!uid) { uid = 'u' + (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : Math.random().toString(36).slice(2) + Date.now().toString(36)); store.set('bk_uid', uid); }
 let adminKey = store.get('bk_admin') || '';
@@ -668,7 +675,7 @@ S.contacts = [];
 async function loadContacts() { try { S.contacts = (await api(`/api/contacts?uid=${uid}`)).contacts || []; } catch (e) { S.contacts = []; } }
 async function loadMatches() { try { S.matches = (await api(`/api/matches?uid=${uid}`)).matches; } catch (e) { S.matches = []; } }
 async function checkAdmin() {
-  if (!TG_INIT && !adminKey) { isAdmin = false; return; }
+  if (!TG_ID && !adminKey) { isAdmin = false; return; }
   try { isAdmin = (await api('/api/admin/check')).admin; } catch (e) { isAdmin = false; }
   if (!isAdmin && adminKey) { adminKey = ''; store.del('bk_admin'); }
 
@@ -1186,7 +1193,7 @@ function shrinkPhoto(file) {
   });
 }
 function newListingSheet() {
-  if (!TG_INIT && !isAdmin) { toast('E’lonni Telegram’dagi bot ichidan joylang'); return; }
+  if (!TG_ID && !isAdmin) { loginSheet(); return; }
   if (!needFullProfile(newListingSheet, 'E’lon berish uchun avval profilingizni to‘ldiring')) return;
   if (!store.get('bk_mk_intro')) return marketIntro(newListingSheet);
   const photos = [];
@@ -1284,7 +1291,7 @@ async function personSheet(id) {
   else if (p.relation === 'pending') action = `<button class="primary" disabled>So‘rov yuborildi · javob kutilmoqda</button>`;
   else if (p.relation === 'incoming') action = `<div class="small">${esc(p.name)} siz bilan tanishmoqchi.</div><div class="req acts" style="display:flex;gap:8px;border:0"><button class="btn" data-answer="${p.request_id}" data-acc="1">Qabul qilish</button><button class="btn ghost" data-answer="${p.request_id}" data-acc="0">Rad etish</button></div>`;
   else if (p.relation === 'unavailable') action = `<div class="small">Bu talaba Telegram orqali kirmagan, shuning uchun u bilan bog‘lanib bo‘lmaydi.</div>`;
-  else if (p.relation === 'none') action = TG_INIT
+  else if (p.relation === 'none') action = TG_ID
     ? `<label class="field" style="width:100%;text-align:left">Nega tanishmoqchisiz? (ixtiyoriy)<textarea id="rq-note" rows="2" maxlength="200" placeholder="Masalan: Figma’ni o‘rganmoqchi edim"></textarea></label>
        <button class="primary" style="width:100%" data-request="${esc(p.id)}">Tanishish so‘rovi yuborish</button>
        <div class="small">U rozi bo‘lsa, bot sizga uning Telegram’ini yuboradi.</div>`
@@ -1467,7 +1474,7 @@ function applyBlock(p) {
   if (p.holder) return `Bu lavozim band: ${p.holder.name}.`;
   if (!p.open) return 'Bu vakansiya hozircha yopiq.';
   if (p.my_status) return 'Bu lavozimga ariza topshirgansiz. Javob botga keladi.';
-  if (!TG_INIT) return 'Ariza faqat Telegram ichida topshiriladi.';
+  if (!TG_ID) return 'Ariza topshirish uchun Telegram orqali kiring.';
   if (D.my_knight && !D.my_knight.filled) return (UV ? 'Ariza faqat tasdiqlangan talabalar uchun.' : 'Ariza faqat Ritsarlar uchun.') + ' Avval profilingizni to‘ldiring: yo‘nalish va qiziqishlar.';
   if (D.my_knight && !D.my_knight.subscribed) return UV ? 'Ariza faqat tasdiqlangan talabalar uchun. Tez orada tasdiqlash ochiladi.' : 'Ariza faqat Ritsarlar uchun. Klub kanaliga obuna bo‘ling, keyin bu oynani qayta oching.';
   if (D.my_pos) return 'Siz allaqachon Kengash a’zosisiz. Bir kishi bitta lavozimni egallaydi.';
@@ -2297,9 +2304,9 @@ function tgWidget(box) {
   box.appendChild(sc);
 }
 function loginSheet() {
-  openSheet(sheetTop('Kirish') + `<p style="margin:0;font-size:15px;line-height:1.55;color:var(--muted)">Murojaat yozish, ovoz berish va klublarga qo‘shilish uchun Telegram orqali kiring. Parol kerak emas — bir bosishda.</p>
+  openSheet(sheetTop('Kirish') + `<p style="margin:0;font-size:15px;line-height:1.55;color:var(--muted)">Post yozish, layk bosish va klublarga qo‘shilish uchun Telegram orqali kiring. Parol kerak emas — bir bosishda.</p>
     <div id="tgw" style="display:flex;justify-content:center;min-height:48px"></div>
-    <div class="small" style="text-align:center;font-size:12.5px">Telegram'dagi botimizdagi profilingiz, ballaringiz va unvoningiz saqlanib qoladi.</div>`, (el) => tgWidget($('#tgw', el)));
+    <div class="small" style="text-align:center;font-size:12.5px">Botdagi profilingiz va postlaringiz shu yerda ham bo‘ladi.</div>`, (el) => tgWidget($('#tgw', el)));
 }
 function logout() { store.del('uv_token'); store.del('uv_uid'); location.reload(); }
 // The website's front door for visitors who have not signed in yet.
@@ -2308,16 +2315,17 @@ function loginGate() {
   $('#app').innerHTML = `<section class="gate">
     <div class="gate-top"><img src="${LOGO}" alt=""><b>UniVoice</b></div>
     <img class="gate-art" src="${LOGO}" alt="UniVoice logotipi">
-    <h1>Universitetning<br>ovozi — sizda</h1>
-    <p>Muammoni yozing, ovoz to‘plang, javob oling. Tadbirlar, klublar, volontyorlik va talabalar bozori — barchasi bir joyda.</p>
+    <h1>Talabalar uchun<br>ijtimoiy tarmoq</h1>
+    <p>Yozing, kuzating, savol bering. Klublar, tadbirlar, volontyorlik va karyera — barchasi bir joyda.</p>
     <div class="gate-stats" id="gate-stats"></div>
     <div id="tgw" class="gate-tg"></div>
     <button class="gate-guest" id="gate-guest">Kirmasdan ko‘rib chiqish</button>
-    <div class="small gate-note">Telegram'dagi botimizdagi profilingiz, ballaringiz va unvoningiz saqlanib qoladi.</div>
+    <div class="small gate-note">Telegram orqali bir bosishda kirasiz — parol kerak emas. Botdagi profilingiz shu yerda ham bo‘ladi.</div>
+    <a class="gate-guest" href="https://t.me/univoice_app_bot" style="text-decoration:none;text-align:center">Telegram ilovasida ochish →</a>
   </section>`;
   tgWidget($('#tgw'));
   $('#gate-guest').addEventListener('click', () => { try { sessionStorage.setItem('uv_guest', '1'); } catch (e) {} document.body.classList.remove('gate-on'); boot(); });
-  api('/api/stats').then((st) => { const g = $('#gate-stats'); if (g) g.innerHTML = `<div><b>${st.members ?? '—'}</b><span>talaba</span></div><div><b>${st.total}</b><span>murojaat</span></div><div><b>${st.votes || 0}</b><span>ovoz</span></div>`; }).catch(() => {});
+  api('/api/stats').then((st) => { const g = $('#gate-stats'); if (g) g.innerHTML = `<div><b>${st.members ?? '—'}</b><span>talaba</span></div><div><b>${st.total}</b><span>post</span></div><div><b>${st.votes || 0}</b><span>layk</span></div>`; }).catch(() => {});
 }
 
 
