@@ -427,6 +427,9 @@ nav button.create svg{width:26px;height:26px}
 .xact button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 0;color:var(--dim);font:700 13px var(--font);font-variant-numeric:tabular-nums;cursor:pointer}
 .xact .rp[aria-pressed="true"]{color:#7fe8c4}.xact .lk[aria-pressed="true"]{color:#ff8fa8}
 .xact svg{width:17px;height:17px}
+.xvid{display:block;width:100%;max-height:420px;border-radius:16px;background:#000}
+.vpick{position:relative;max-width:260px}.vpick video{width:100%;border-radius:12px;background:#000;display:block}
+.vpick button{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;cursor:pointer}
 .xstats{display:flex;gap:16px;justify-content:center;font-size:13px;color:var(--muted)}.xstats b{color:var(--fg)}
 .compose{display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--muted);font:600 14px var(--font);text-align:left;cursor:pointer}
 .compose .ct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -490,7 +493,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-02.4';
+const BUILD = '2026-12-02.5';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -571,6 +574,23 @@ async function api(path, opts = {}) {
   return data;
 }
 
+// Video goes up as raw bytes (not JSON); the server stores it in Telegram and streams it back.
+const vidSrc = (v) => `${API}/api/media/video/${v.id}`;
+const vidPoster = (v) => (v.t ? `${API}/api/media/vthumb/${v.id}` : '');
+const videoTag = (v, cls) => `<video class="${cls}" src="${vidSrc(v)}"${vidPoster(v) ? ` poster="${vidPoster(v)}"` : ''} controls playsinline preload="${vidPoster(v) ? 'none' : 'metadata'}"></video>`;
+async function uploadVideo(file) {
+  const headers = { 'content-type': file.type || 'video/mp4' };
+  if (TG_INIT) headers['x-tg-init'] = TG_INIT; else if (UV_TOKEN) headers['x-uv-token'] = UV_TOKEN;
+  const res = await fetch(`${API}/api/media/video?uid=${encodeURIComponent(uid)}`, { method: 'POST', headers, body: file });
+  let data = {}; try { data = await res.json(); } catch (e) {}
+  if (!res.ok) throw new Error(data.error || 'Videoni yuklab bo‘lmadi');
+  return data.id;
+}
+const videoDuration = (file) => new Promise((ok) => {
+  const v = document.createElement('video'); v.preload = 'metadata'; const url = URL.createObjectURL(file);
+  const done = (d) => { URL.revokeObjectURL(url); ok(d); };
+  v.onloadedmetadata = () => done(v.duration); v.onerror = () => done(NaN); setTimeout(() => done(NaN), 8000); v.src = url;
+});
 function ago(iso) {
   const d = new Date(iso), s = (Date.now() - d) / 1000;
   if (s < 60) return 'hozir';
@@ -693,12 +713,13 @@ function davraCard(p) {
     ${p.repost_by ? `<div class="xrp">↻ ${esc(p.repost_by)} repost qildi</div>` : ''}
     <div class="xrow">${av}
     <div class="xb">
-      <div class="xh"><span class="xn">${person ? `<button class="linkname" data-person="${esc(person)}">${whoOf(p)}</button>` : whoOf(p)}</span>${person && p.author_knight ? '<span class="xv" title="Tasdiqlangan talaba" aria-label="Tasdiqlangan talaba">✓</span>' : ''}<span class="xm">· ${ago(p.created_at)}</span>
+      <div class="xh"><span class="xn">${person ? `<button class="linkname" data-person="${esc(person)}">${whoOf(p)}</button>` : whoOf(p)}</span>${(person && p.author_knight) || p.anon_verified ? '<span class="xv" title="Tasdiqlangan talaba" aria-label="Tasdiqlangan talaba">✓</span>' : ''}<span class="xm">· ${ago(p.created_at)}</span>
         ${canFollow ? `<button class="xfollow" data-follow="${esc(person)}">Kuzatish</button>` : ''}</div>
       ${sub ? `<div class="xsub">${esc(sub)}</div>` : ''}
       <button class="titlebtn" data-open="${p.id}"><div class="xt"><b>${esc(p.title)}</b>${body ? `<span>${esc(body.slice(0, 240))}${body.length > 240 ? '…' : ''}</span>` : ''}</div></button>
       <div class="utags">${postTags(p).map((t) => `<button class="utag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}</div>
       ${photos.length ? `<button class="thumb" data-open="${p.id}" aria-label="Rasmni ko‘rish"><img class="thumb" style="margin:0" src="${pImg(photos[0])}" alt="" loading="lazy">${photos.length > 1 ? `<span class="xpc">+${photos.length - 1}</span>` : ''}</button>` : ''}
+      ${p.video ? videoTag(p.video, 'xvid') : ''}
       ${lad ? `<div class="ladderbar"><div class="bar"><i style="width:${lad.pct}%"></i></div><span class="small">${lad.txt}</span></div>` : state}
       ${p.answered ? '<div class="answered" style="font-size:12px">🛡 Jamoa javob berdi</div>' : ''}
       <div class="xact">
@@ -784,7 +805,7 @@ const pImg = (id) => `${API}/api/problems/img/${id}`;
 function whoOf(p) {
   const kind = KINDS[p.kind] ? p.kind : 'muammo';
   const leaderPost = kind === 'elon' && p.author_role === 'leader';
-  return leaderPost ? `<span class="ldname">◇ ${esc(p.author_position || p.author || 'Yetakchi')}</span>` : kind === 'elon' ? BRAND_TEAM : p.anon ? 'Anonim' : esc(p.author || 'Talaba') + marks({ title: p.author_title, team: p.author_team, role: p.author_role, position: p.author_position, knight_no: p.author_knight });
+  return leaderPost ? `<span class="ldname">◇ ${esc(p.author_position || p.author || 'Yetakchi')}</span>` : kind === 'elon' ? BRAND_TEAM : p.anon ? (UV ? 'Anonim talaba' : 'Anonim') : esc(p.author || 'Talaba') + marks({ title: p.author_title, team: p.author_team, role: p.author_role, position: p.author_position, knight_no: p.author_knight });
 }
 function problemCard(p) {
   const kind = KINDS[p.kind] ? p.kind : 'muammo';
@@ -823,6 +844,7 @@ async function problemSheet(id) {
       <h3 style="margin:8px 0 4px;font-size:19px;line-height:1.3;overflow-wrap:anywhere">${esc(p.title)}</h3>
       <div class="small" style="font-size:12px">${whoOf(p)} · ${ago(p.created_at)} · ${p.votes} ovoz</div></div>
     ${p.body ? `<div style="font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.body)}</div>` : ''}
+    ${p.video ? videoTag(p.video, 'xvid') : ''}
     ${photos.length ? `<div class="gwrap"><div class="gallery">${photos.map((ph) => `<img src="${pImg(ph)}" alt="Post rasmi" data-full="${pImg(ph)}">`).join('')}</div>${photos.length > 1 ? `<span class="gcount">${photos.length} rasm</span>` : ''}</div>` : ''}
     ${kind === 'muammo' ? `<div class="psteps" aria-label="Murojaat yo‘li">${steps.map(([t, h], i) => `<div class="pstep${i <= cur ? ' on' : ''}"><i></i><div><b>${t}</b><span>${h}</span></div></div>`).join('')}</div>` : ''}
     <button class="btn" id="ps-vote" aria-pressed="${p.voted}" style="width:100%">${p.voted ? '✓ Ovoz berdingiz' : '▲ Ovoz berish'} · ${p.votes}</button>
@@ -2231,8 +2253,9 @@ function newProblemSheet() {
       <label class="field">Sarlavha<input id="np-title" maxlength="140" required><span class="cnt" id="np-cnt">Kamida ${TITLE_MIN} belgi</span></label>
       <label class="field">Batafsil<textarea id="np-body" rows="4" maxlength="2000"></textarea>${UV ? '<span class="cnt">Matnga #heshteg qo‘shing — post shu teg bo‘yicha topiladi</span>' : ''}</label>
       <div class="field" id="np-picwrap">Rasm <span class="small">(ixtiyoriy, 3 tagacha — muammoni isbotlash uchun)</span><div class="pickers" id="np-pics"></div><input id="np-file" type="file" accept="image/*" multiple hidden></div>
+      ${UV ? '<div class="field" id="np-vidwrap">Video <span class="small">(ixtiyoriy · 1 daqiqagacha · 20 MB gacha)</span><div id="np-vid"></div><input id="np-vfile" type="file" accept="video/*" hidden><button type="button" class="btn ghost" id="np-vadd" style="align-self:flex-start">🎬 Video qo‘shish</button></div>' : ''}
       <div class="field" id="np-catwrap">Yo‘nalish<div class="chips" id="np-cat">${CATS.map((c) => `<button type="button" class="chip" aria-pressed="${c === cat}">${esc(c)}</button>`).join('')}</div></div>
-      <button type="button" class="toggle" id="np-anon" role="switch" aria-checked="true"><span style="flex:1"><b style="display:block">Anonim yuborish</b><span class="small">Ismingiz talabalarga ko‘rinmaydi</span></span><span class="sw" aria-hidden="true"></span></button>
+      <button type="button" class="toggle" id="np-anon" role="switch" aria-checked="true"><span style="flex:1"><b style="display:block">Anonim yuborish</b><span class="small">${UV ? 'Ismingiz hech kimga, adminlarga ham ko‘rinmaydi. Kuniga 3 tagacha.' : 'Ismingiz talabalarga ko‘rinmaydi'}</span></span><span class="sw" aria-hidden="true"></span></button>
       <div class="small" id="np-note"></div>
       <div class="err" id="np-err" role="alert"></div>
       <button class="primary" type="submit">Joylash</button>
@@ -2256,6 +2279,22 @@ function newProblemSheet() {
     drawPics();
     pics.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.add !== undefined) file.click(); else if (b.dataset.rm) { photos.splice(+b.dataset.rm, 1); drawPics(); } });
     file.addEventListener('change', async () => { const list = [...file.files].slice(0, 3 - photos.length); file.value = ''; for (const f of list) { try { photos.push(await shrinkPhoto(f)); drawPics(); } catch (err) { toast(err.message); } } });
+    let vfile = null;
+    const vadd = $('#np-vadd', el);
+    if (vadd) {
+      const vin = $('#np-vfile', el), vbox = $('#np-vid', el);
+      const drawV = () => { vbox.innerHTML = vfile ? `<div class="vpick"><video src="${URL.createObjectURL(vfile)}" muted playsinline controls></video><button type="button" data-vrm aria-label="Videoni olib tashlash">✕</button></div>` : ''; vadd.hidden = !!vfile; };
+      vadd.addEventListener('click', () => vin.click());
+      vbox.addEventListener('click', (e) => { if (e.target.closest('[data-vrm]')) { vfile = null; drawV(); } });
+      vin.addEventListener('change', async () => {
+        const f = vin.files[0]; vin.value = '';
+        if (!f) return;
+        if (f.size > 20 * 1024 * 1024) { toast('Video 20 MB dan katta — qisqaroq yoki sifatini pastroq qilib oling'); return; }
+        const d = await videoDuration(f);
+        if (d > 61) { toast(`Video ${Math.round(d)} soniya — 1 daqiqagacha bo‘lsin`); return; }
+        vfile = f; drawV();
+      });
+    }
     const ti = $('#np-title', el), cnt = $('#np-cnt', el);
     ti.addEventListener('input', () => { const n = ti.value.trim().length; cnt.className = 'cnt' + (n >= TITLE_MIN ? ' ok' : n ? ' bad' : ''); cnt.textContent = n >= TITLE_MIN ? 'Yaxshi sarlavha ✓' : n ? `Juda qisqa: ${n} / ${TITLE_MIN} belgi — muammoni aniq yozing` : `Kamida ${TITLE_MIN} belgi`; });
     $('#np-kind', el).addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (!b) return; kind = b.dataset.k; sync(); });
@@ -2267,7 +2306,9 @@ function newProblemSheet() {
       if (title.length < TITLE_MIN) { $('#np-err', el).textContent = `Sarlavha kamida ${TITLE_MIN} belgi bo‘lsin. Masalan: «${KINDS[kind].ph.replace(/^Masalan: /, '')}»`; ti.focus(); return; }
       const btn = $('button[type=submit]', el); btn.disabled = true; if (photos.length) btn.textContent = 'Yuklanmoqda…';
       try {
-        await api('/api/problems', { method: 'POST', body: { uid, kind, title, body: $('#np-body', el).value, category: cat, anon, photos: kind === 'elon' ? [] : photos } });
+        let video_id;
+        if (vfile) { btn.textContent = 'Video yuklanmoqda…'; video_id = await uploadVideo(vfile); }
+        await api('/api/problems', { method: 'POST', body: { uid, kind, title, body: $('#np-body', el).value, category: cat, anon, photos: kind === 'elon' ? [] : photos, video_id } });
         closeSheet(); toast(kind === 'muammo' ? `${KINDS[kind].ok}. ${REVIEW_AT} ovoz yig‘ilsa, jamoa ko‘rib chiqadi` : KINDS[kind].ok); S.ptab = 'new'; S.kind = !UV && kind === 'savol' ? 'savol' : ''; S.tag = ''; S.tab = 'ovoz';
         await Promise.all([loadProblems(), loadStats(), loadMe()]); render();
       } catch (err) { $('#np-err', el).textContent = err.message; btn.disabled = false; btn.textContent = 'Joylash'; }

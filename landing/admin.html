@@ -418,7 +418,7 @@ function postCard(p) {
   return `<article class="post"><div class="h"><div class="votes">${p.votes}<small>ovoz</small></div><b>${esc(p.title)}</b><span class="pill p-${p.status}">${STATUS[p.status]}</span></div>
     ${p.body ? `<p>${esc(p.body)}</p>` : ''}
     <div class="meta"><span class="pill">${KIND[p.kind] || p.kind}</span>${p.category ? `<span>${esc(p.category)}</span>·` : ''}<span>${who}</span>·<span title="${esc(p.created_at)}">${fdate(p.created_at, 1)}</span>${p.resolved_at ? `· <span class="up">hal: ${fdate(p.resolved_at)}</span>` : ''}</div>
-    <div class="acts">${Object.entries(STATUS).map(([s, l]) => `<button aria-pressed="${p.status === s}" data-st="${p.id}:${s}">${l}</button>`).join('')}<button class="d" data-delp="${p.id}">O‘chirish</button></div></article>`;
+    <div class="acts">${Object.entries(STATUS).map(([s, l]) => `<button aria-pressed="${p.status === s}" data-st="${p.id}:${s}">${l}</button>`).join('')}<button class="d" data-delp="${p.id}">O‘chirish</button><button class="d" data-blockp="${p.id}" style="margin-left:0">🚫 O‘chirish va bloklash</button></div></article>`;
 }
 
 // ---------- PEOPLE
@@ -783,6 +783,11 @@ document.addEventListener('click', async (e) => {
     const prev = p.status; p.status = st; if (st === 'hal') p.resolved_at = new Date().toISOString(); render();
     try { await api('/api/problems/' + id, { method: 'PATCH', body: { status: st } }); haptic(); toast(`«${STATUS[st]}» — muallifga xabar ketdi`); S.dash = null; loadDash(); }
     catch (err) { p.status = prev; render(); toast(err.message); }
+    return;
+  }
+  if (d.blockp) {
+    if (!confirm('Post o‘chiriladi va muallifi bloklanadi: u endi post va izoh yoza olmaydi. Muallifning ismi sizga ham ko‘rsatilmaydi. Davom etilsinmi?')) return;
+    try { await api('/api/admin/problems/' + d.blockp + '/block', { method: 'POST', body: { delete: true } }); S.posts = S.posts.filter((x) => x.id !== +d.blockp); render(); toast('O‘chirildi, muallif bloklandi'); S.dash = null; loadDash(); } catch (err) { toast(err.message); }
     return;
   }
   if (d.delp) {
