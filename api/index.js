@@ -37,7 +37,7 @@ const dbDownErr = (e) => /quota|exceeded|db unreachable|fetch failed/i.test(Stri
 const notified = new Map();
 async function maintenanceReply(upd) {
   const chan = CHANNEL.replace(/^@/, '').replace(/^https?:\/\/t\.me\//, '');
-  const text = '🛠 <b>UniVoice hozir texnik yangilanishda.</b>\n\nPlatforma tez orada qaytadi — profilingiz, ovozlaringiz va Ritsar unvoningiz saqlangan.\n\nYangiliklar kanalimizda 👇';
+  const text = '🛠 <b>UniVoice hozir texnik yangilanishda.</b>\n\nPlatforma tez orada qaytadi — profilingiz, postlaringiz va ovozlaringiz saqlangan.';
   const kb = chan ? { inline_keyboard: [[{ text: '📣 Kanalga o‘tish', url: `https://t.me/${chan}` }]] } : undefined;
   const cb = upd.callback_query;
   if (cb) return tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Platforma texnik yangilanishda — tez orada qaytamiz.', show_alert: true }).catch(() => {});
@@ -230,7 +230,7 @@ const REVIEW_AT = 15;
 const DEKANAT_AT = 100;
 const TITLE_MIN = 10;
 const PROBLEM_PHOTOS = 3;
-const LEVELS = [{ name: 'Navkar', min: 0 }, { name: 'Ritsar', min: 100 }, { name: 'Qora ritsar', min: 300 }];
+const LEVELS = [{ name: 'Boshlovchi', min: 0 }, { name: 'Faol', min: 100 }, { name: 'Lider', min: 300 }];
 const notify = (uid, text) => (uid && uid.startsWith('tg') ? tg('sendMessage', { chat_id: uid.slice(2), text, parse_mode: 'HTML', reply_markup: openKb() }).catch(() => {}) : null);
 
 // Points: 10 per post, 2 per vote from someone else, 15 per invited friend who opened the app, 5 per club event attended.
@@ -277,13 +277,13 @@ async function tryAwardKnight(uid) {
       WHERE id=$1 AND knight_no IS NULL AND (SELECT count(*) FROM users WHERE knight_no IS NOT NULL) < ${KNIGHT_LIMIT}
       RETURNING knight_no`, [uid]);
     if (!r.rowCount) return 'full';
-    const award = `♞ <b>Tabriklaymiz!</b> Siz UniVoice'ning <b>Birinchi ritsari #${r.rows[0].knight_no}</b> bo‘ldingiz (${KNIGHT_LIMIT} tadan).\n\nOltin belgi endi profilingiz va postlaringizda ko‘rinadi.`;
+    const award = `✦ <b>Tabriklaymiz!</b> Siz UniVoice'ning <b>Asoschi a’zosi #${r.rows[0].knight_no}</b> bo‘ldingiz (${KNIGHT_LIMIT} tadan).\n\nOltin ✓ belgi endi profilingiz va postlaringizda ko‘rinadi.`;
     // Ritsars may apply to the team: fold the vacancy hint into the same message (no separate promo).
     const vac = (await vacState().catch(() => 'off')) === 'on' ? await vacOpen().catch(() => []) : [];
     if (vac.length && WEBAPP_URL) {
       const t = await tg('sendMessage', { chat_id: uid.slice(2), parse_mode: 'HTML',
         text: award + `\n\n🎖 Endi jamoaga ariza bera olasiz: ${vac.length} ta o‘rin ochiq.`,
-        reply_markup: { inline_keyboard: [[{ text: '♞ Jamoa — ariza berish', web_app: { url: WEBAPP_URL.replace(/[?#].*$/, '') + '?open=jamoa' } }], [{ text: 'UniVoice’ni ochish', web_app: { url: WEBAPP_URL } }]] } }).catch(() => null);
+        reply_markup: { inline_keyboard: [[{ text: '◆ Jamoa — ariza berish', web_app: { url: WEBAPP_URL.replace(/[?#].*$/, '') + '?open=jamoa' } }], [{ text: 'UniVoice’ni ochish', web_app: { url: WEBAPP_URL } }]] } }).catch(() => null);
       if (t && t.ok) await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,true) ON CONFLICT DO NOTHING RETURNING 1 x', [uid, VAC_KIND]).catch(() => {});
       else await notify(uid, award);
     } else await notify(uid, award);
@@ -486,7 +486,7 @@ Bu do‘kon emas — talabalarning bir-biriga yordami 🤝
 
 👇 Pastdagi tugma orqali Market’ni oching
 
-<b>UniVoice jamoasi</b> ♞` },
+<b>UniVoice jamoasi</b>` },
 };
 async function promoJob(key) {
   const pr = PROMOS[key];
@@ -682,7 +682,7 @@ async function tgWebhook(req) {
     const uid = 'tg' + cb.from.id;
     const res = await tryAwardKnight(uid);
     const no = res === 'has' ? (await q('SELECT knight_no FROM users WHERE id=$1', [uid])).rows[0]?.knight_no : null;
-    const text = { awarded: '♞ Tabriklaymiz! Siz endi Ritsarsiz', has: `Siz allaqachon Ritsarsiz ♞ #${no || ''}`,
+    const text = { awarded: '✦ Tabriklaymiz! Siz endi Asoschi a’zosiz', has: `Siz allaqachon Asoschi a’zosiz ✦ #${no || ''}`,
       'not-subscribed': 'Obuna hali ko‘rinmayapti. Kanalga obuna bo‘ling va qayta bosing.', incomplete: 'Avval profilni to‘ldiring: yo‘nalish va kurs.',
       full: 'Afsuski, 229 ta o‘rin tugadi.', 'no-user': 'Avval ilovani bir marta oching.' }[res] || 'Qayta urinib ko‘ring.';
     await tg('answerCallbackQuery', { callback_query_id: cb.id, text, show_alert: res !== 'awarded' });
@@ -862,7 +862,7 @@ const SEGMENTS = {
   volunteers: `SELECT id user_id FROM users WHERE id LIKE 'tg%' AND role='volunteer'`,
   team: `SELECT user_id FROM admins WHERE user_id LIKE 'tg%'`,
 };
-const SEG_LABELS = { all: 'Hammasi (bot + ilova)', app: 'Ilovani ochganlar', noapp: 'Faqat botga kirganlar', filled: 'Profili to‘liq', nofill: 'Profili to‘lmagan', knights: 'Ritsarlar ♞', volunteers: 'Volontyorlar', team: 'Jamoa' };
+const SEG_LABELS = { all: 'Hammasi (bot + ilova)', app: 'Ilovani ochganlar', noapp: 'Faqat botga kirganlar', filled: 'Profili to‘liq', nofill: 'Profili to‘lmagan', knights: 'Asoschilar ✦', volunteers: 'Volontyorlar', team: 'Jamoa' };
 // Admin text: HTML-escaped, *bold* and _italic_ allowed.
 const fmtMsg = (t) => esc(t).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/(^|\s)_([^_\n]+)_/g, '$1<i>$2</i>');
 
@@ -1122,20 +1122,20 @@ const facultyOf = (major) => { const f = FACULTIES.find((x) => x[3].test(String(
 const facPos = (major) => { const f = FACULTIES.find((x) => x[3].test(String(major || '').trim())); return f ? f[0] : null; };
 const EVENT_POS = ['culture', 'sport', 'startup', 'career', 'vol', 'pr'];
 
-const P_ = (id, block, emoji, title, o) => { const x = { id, block, emoji, title, faculty: null, full: false, rights: [], ...o }; if (!/Ritsar/.test(x.req)) x.req = 'Ritsar (profil to‘liq + kanalga obuna). ' + x.req; return x; };
+const P_ = (id, block, emoji, title, o) => { const x = { id, block, emoji, title, faculty: null, full: false, rights: [], ...o }; if (!/Profil to‘liq/.test(x.req)) x.req = 'Profil to‘liq (yo‘nalish va kurs). ' + x.req; return x; };
 const FAC_DUTY = (name) => `${name} talabalarining akademik va kundalik masalalari, o‘quv jarayoni va ustozlar bilan bog‘liq murojaatlar, fakultet ichidagi amaliy loyihalar.`;
 const POSITIONS = [
-  P_('president', 'exec', '🔥', 'Prezident', { full: true, hours: '8–10 soat', req: 'Ritsar unvoni, kamida 2-kurs, akademik qarzdorlik yo‘q.',
+  P_('president', 'exec', '🔥', 'Prezident', { full: true, hours: '8–10 soat', req: 'Kamida 2-kurs, akademik qarzdorlik yo‘q.',
     duty: 'Parlamentning umumiy strategiyasi, rektorat oldida vakillik, Kengash yig‘ilishlarini olib borish, oylik ochiq hisobot.',
     rights: ['Barcha bo‘limlarni ko‘rish va boshqarish (to‘liq admin)', 'Kengash yig‘ilishini chaqirish; ovozlar teng bo‘lsa hal qiluvchi ovoz', '500 000 – 3 000 000 so‘mgacha xarajatni AAF Head bilan tasdiqlash'] }),
-  P_('vp', 'exec', '🛡', 'Vitse-prezident', { full: true, hours: '6–8 soat', req: 'Ritsar unvoni, kamida 2-kurs.',
+  P_('vp', 'exec', '🛡', 'Vitse-prezident', { full: true, hours: '6–8 soat', req: 'Kamida 2-kurs.',
     duty: 'Head’lar faoliyati va muddatlar nazorati, «Boshqa» toifasidagi murojaatlarni saralash, Prezident o‘rnini bosish.',
     rights: ['Barcha bo‘limlarni ko‘rish va boshqarish (to‘liq admin)', 'Bo‘sh lavozim murojaatlarini vaqtincha yuritish', 'Head’lar o‘rtasidagi nizoda vositachilik (80-modda)'] }),
   ...FACULTIES.map(([id, code, name], i) => P_(id, 'fac', ['💣', '💼', '⚡️', '✈️', '📥', '💻'][i], code === 'IT' ? 'IT Faculty Head' : code + ' Head', {
-    faculty: code, hours: '4–5 soat', req: `${name} yo‘nalishi talabasi, Ritsar unvoni.`,
+    faculty: code, hours: '4–5 soat', req: `${name} yo‘nalishi talabasi.`,
     duty: FAC_DUTY(name) + (code === 'AAF' ? ' Qo‘shimcha: Parlament g‘aznachisi — byudjet va oylik moliya reyestri.' : code === 'ELT' ? ' Debating va speaking klublar.' : code === 'TM' ? ' Amaliyot, mehmondo‘stlik va sayohat loyihalari.' : code === 'IT' ? ' Laboratoriyalar holati va texnik to‘garaklar.' : ''),
     rights: code === 'AAF' ? ['Faqat o‘z fakultetingiz talabalarining O‘quv va Ustoz murojaatlari sizga keladi', '500 000 so‘mgacha xarajatni Head bilan birga tasdiqlash (66-modda)', 'O‘z xarajatingizni o‘zingiz tasdiqlay olmaysiz'] : ['Faqat o‘z fakultetingiz talabalarining O‘quv va Ustoz murojaatlari sizga keladi'] })),
-  P_('legal', 'tech', '⚖️', 'Legal & Ethics Head', { hours: '3–4 soat', req: 'Ritsar unvoni, xolis, Prezident juftligi a’zosi emas.',
+  P_('legal', 'tech', '⚖️', 'Legal & Ethics Head', { hours: '3–4 soat', req: 'Xolis, Prezident juftligi a’zosi emas.',
     duty: 'Konstitutsiya va odob-axloq nazorati, saylov xolisligi, strike shikoyatlari va «Huquq va adolat» murojaatlari.',
     rights: ['Prezident va Asoschiga bo‘ysunmaysiz (47-modda)', 'Qarorga 48 soat ichida asosli veto qo‘yish (48-modda)', 'Admin harakatlari jurnalini ko‘rish (5-modda)', 'Strike shikoyatlarini ko‘rib chiqish (53-modda)'] }),
   P_('hr', 'tech', '🎖', 'HR & Talent Head', { full: true, hours: '5–6 soat', req: 'Muloqotchan, adolatli, jadval bilan ishlay oladi.',
@@ -1341,8 +1341,8 @@ async function teamRoute(p, m, url, body, uid, tu, admin, myPos) {
     if (!st.open || st.holder_id) return bad('Bu vakansiya hozir yopiq');
     const me = (await q('SELECT * FROM users WHERE id=$1', [uid])).rows[0];
     // Only Knights apply: a filled profile and a live channel subscription (30-modda).
-    if (!profileFilled(me)) return bad('Ariza faqat Ritsarlar uchun. Avval profilingizni to‘ldiring: yo‘nalish va kurs', 403);
-    if (!(await isKnight(me))) return bad(`Ariza faqat Ritsarlar uchun. ${CHANNEL || 'Klub'} kanaliga obuna bo‘ling va qayta urinib ko‘ring`, 403);
+    if (!profileFilled(me)) return bad('Ariza uchun avval profilingizni to‘ldiring: yo‘nalish va kurs', 403);
+    
     if (pos.faculty && facultyOf(me.major) !== pos.faculty) return bad(`Bu lavozimga faqat ${pos.faculty} yo‘nalishi talabalari ariza bera oladi`, 403);
     if (myPos) return bad('Siz allaqachon Kengash a’zosisiz. Bir kishi bitta lavozimni egallaydi (25-modda)');
     const active = (await q("SELECT count(*)::int n FROM applications WHERE user_id=$1 AND status IN ('yangi','suhbat')", [uid])).rows[0].n;
@@ -1444,15 +1444,15 @@ async function vacState() { return ((await q("SELECT value FROM settings WHERE k
 async function setVacState(v) { await q("INSERT INTO settings (key,value) VALUES ('vac_promo',$1) ON CONFLICT (key) DO UPDATE SET value=$1, updated_at=now() RETURNING 1 x", [v]); }
 function vacText(open) {
   const heads = open.filter((p) => !p.team), team = open.filter((p) => p.team);
-  return `♞ <b>UniVoice jamoasiga ${open.length} ta o‘rin ochiq</b>
+  return `◆ <b>UniVoice jamoasiga ${open.length} ta o‘rin ochiq</b>
 ${heads.length ? `\n🎖 <b>Head’lar:</b> ${heads.map((p) => esc(p.title.replace(/ Head$/, ''))).join(', ')}` : ''}${team.length ? `\n🎬 <b>Media jamoasi:</b> ${team.map((p) => esc(p.title.toLowerCase())).join(', ')}` : ''}
 
 Head bo‘lsangiz, o‘z yo‘nalishingiz bo‘yicha talabalar murojaatlari to‘g‘ridan-to‘g‘ri sizga keladi.
 
-Ariza faqat ♞ Ritsarlar uchun: profil to‘liq va kanalga obuna.
+Ariza uchun profilingiz to‘liq bo‘lsa yetarli.
 Pastdagi tugmani bosing → o‘rinni tanlang. 2 daqiqa oladi, javob botga keladi.`;
 }
-const vacKb = () => (WEBAPP_URL ? { inline_keyboard: [[{ text: '♞ Jamoa — ariza berish', web_app: { url: WEBAPP_URL.replace(/[?#].*$/, '') + '?open=jamoa' } }]] } : undefined);
+const vacKb = () => (WEBAPP_URL ? { inline_keyboard: [[{ text: '◆ Jamoa — ariza berish', web_app: { url: WEBAPP_URL.replace(/[?#].*$/, '') + '?open=jamoa' } }]] } : undefined);
 async function sendVacPromo(uid, open, test) {
   const t = await tg('sendMessage', { chat_id: uid.slice(2), parse_mode: 'HTML', text: vacText(open), reply_markup: vacKb() }).catch(() => null);
   const ok = !!(t && t.ok);
@@ -1948,9 +1948,10 @@ async function route(req) {
     const interests = Array.isArray(body.interests)
       ? body.interests.map((x) => str(x, 30)).filter(Boolean).slice(0, 8) : [];
     const contact = body.contact === 'open' ? 'open' : 'request';
-    const r = await q(`INSERT INTO users (id,name,major,year,interests,teach,learn,contact) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-      ON CONFLICT (id) DO UPDATE SET name=$2, major=$3, year=$4, interests=$5, teach=$6, learn=$7, contact=$8 RETURNING *`,
-      [id, name, str(body.major, 80), str(body.year, 20), interests, str(body.teach, 80), str(body.learn, 80), contact]);
+    // university: kept as is when the client does not send it (older forms).
+    const r = await q(`INSERT INTO users (id,name,major,year,interests,teach,learn,contact,university) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,nullif($9,''))
+      ON CONFLICT (id) DO UPDATE SET name=$2, major=$3, year=$4, interests=$5, teach=$6, learn=$7, contact=$8, university=coalesce(nullif($9,''), users.university) RETURNING *`,
+      [id, name, str(body.major, 80), str(body.year, 20), interests, str(body.teach, 80), str(body.learn, 80), contact, str(body.university, 80)]);
     const knight = tu ? await tryAwardKnight(id) : 'no-tg';
     // Invite points count only once the invited friend has a filled profile.
     if (profileFilled(r.rows[0])) {
@@ -2185,7 +2186,7 @@ async function route(req) {
       (NOT p.anon AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id)) following,
       (SELECT count(*) FROM reposts r2 WHERE r2.problem_id=p.id)::int reposts,
       EXISTS(SELECT 1 FROM reposts r2 WHERE r2.problem_id=p.id AND r2.user_id=$1) reposted,
-      rb.name repost_by, (p.anon AND u.knight_no IS NOT NULL) anon_verified,
+      rb.name repost_by,
       (SELECT json_build_object('id', v.id, 'd', v.duration, 'w', v.width, 'h', v.height, 't', v.thumb_file_id IS NOT NULL) FROM problem_videos v WHERE v.problem_id=p.id ORDER BY v.id LIMIT 1) video
       FROM problems p LEFT JOIN users u ON u.id=p.author_id
       CROSS JOIN LATERAL (SELECT count(*)::float count_votes FROM votes v WHERE v.problem_id=p.id) cv
@@ -2588,19 +2589,19 @@ async function remindJob() {
   const res = { open_app: [0, 0], subscribe: [0, 0], awarded_now: 0, knight_thanks: [0, 0] };
   for (const r of noApp) {
     const t = await tg('sendMessage', { chat_id: r.user_id.slice(2), parse_mode: 'HTML',
-      text: `Assalomu alaykum! 👋\n\nSiz UniVoice botiga kirgansiz, lekin ilovani hali ochmadingiz.\n\nIlovada kampusdagi muammolarni yozib ovoz to‘plashingiz, kerakli odamni topishingiz va <b>«Birinchi ritsar» ♞</b> nishonini olishingiz mumkin — <b>${left} ta joy</b> qoldi.\n\nPastdagi tugmani bosing va profilingizni to‘ldiring 👇`,
+      text: `Assalomu alaykum! 👋\n\nSiz UniVoice botiga kirgansiz, lekin ilovani hali ochmadingiz.\n\nIlovada kampusdagi muammolarni yozib ovoz to‘plashingiz, kerakli odamni topishingiz va <b>«Asoschi a’zo» ✦</b> belgisini olishingiz mumkin — <b>${left} ta joy</b> qoldi.\n\nPastdagi tugmani bosing va profilingizni to‘ldiring 👇`,
       reply_markup: openKb() }).catch(() => null);
     const ok = !!(t && t.ok); res.open_app[ok ? 0 : 1]++;
     await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, 'open_app', ok]);
   }
-  for (const r of noSub) {
+  for (const r of CHANNEL ? noSub : []) {
     // Re-check first: some may already be subscribed now.
     if ((await tryAwardKnight(r.user_id)) === 'awarded') { res.awarded_now++; continue; }
     const ch = CHANNEL.replace(/^@/, '');
     const kb = [[{ text: '📢 Kanalga obuna bo‘lish', url: `https://t.me/${ch}` }]];
     if (WEBAPP_URL) kb.push([{ text: 'Obuna bo‘ldim — ilovani ochish', web_app: { url: WEBAPP_URL } }]);
     const t = await tg('sendMessage', { chat_id: r.user_id.slice(2), parse_mode: 'HTML',
-      text: `${esc(firstName(r.name))}, profilingiz tayyor! ✅\n\n<b>«Birinchi ritsar» ♞</b> nishoniga bitta qadam qoldi: <b>@${esc(ch)}</b> kanaliga obuna bo‘ling, so‘ng ilovani qayta oching — nishon avtomatik beriladi.\n\nJoylar: ${left} ta qoldi.`,
+      text: `${esc(firstName(r.name))}, profilingiz tayyor! ✅\n\n<b>«Asoschi a’zo» ✦</b> belgisiga bitta qadam qoldi: Davraga post yozing — boshqa talaba ovoz bersa, belgi avtomatik beriladi.\n\nJoylar: ${left} ta qoldi.`,
       reply_markup: { inline_keyboard: kb } }).catch(() => null);
     const ok = !!(t && t.ok); res.subscribe[ok ? 0 : 1]++;
     await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, 'subscribe', ok]);
@@ -2608,7 +2609,7 @@ async function remindJob() {
   for (const r of knights) {
     const ref = `https://t.me/${BOT_USERNAME}?start=ref_${r.user_id.slice(2)}`;
     const t = await tg('sendMessage', { chat_id: r.user_id.slice(2), parse_mode: 'HTML', disable_web_page_preview: true,
-      text: `♞ <b>${esc(firstName(r.name))}, siz — UniVoice'ning #${r.knight_no}-ritsarisiz.</b>\n\nRahmat! Siz platformaga birinchilardan bo‘lib ishondingiz. Kampusni yaxshilash aynan shunday — gapdan emas, birinchi qadamdan boshlanadi.\n\nSizning raqamingiz tarixda qoladi: ${KNIGHT_LIMIT} ta joy tugagach, bu nishon boshqa hech kimga berilmaydi.\n\nAgar yoningizda ham shunday birinchi qadam qo‘yadigan do‘stingiz bo‘lsa — mana sizning shaxsiy havolangiz:\n${ref}\n\nRitsarlik — zirh emas. Bu — qaror.\n<b>UniVoice jamoasi</b>`,
+      text: `✦ <b>${esc(firstName(r.name))}, siz — UniVoice'ning #${r.knight_no}-asoschi a’zosisiz.</b>\n\nRahmat! Siz platformaga birinchilardan bo‘lib ishondingiz. Kampusni yaxshilash aynan shunday — gapdan emas, birinchi qadamdan boshlanadi.\n\nSizning raqamingiz tarixda qoladi: ${KNIGHT_LIMIT} ta joy tugagach, bu belgi boshqa hech kimga berilmaydi.\n\nAgar yoningizda ham shunday birinchi qadam qo‘yadigan do‘stingiz bo‘lsa — mana sizning shaxsiy havolangiz:\n${ref}\n\n<b>UniVoice jamoasi</b>`,
       reply_markup: openKb() }).catch(() => null);
     const ok = !!(t && t.ok); res.knight_thanks[ok ? 0 : 1]++;
     await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, 'knight_thanks', ok]);
@@ -2635,10 +2636,10 @@ async function campaignJob(kind, to, budgetMs = 0) {
     if (budgetMs && Date.now() - started > budgetMs) { res.stopped = 'time'; break; }
     if (!to && kind === 'knight' && (await tryAwardKnight(r.user_id)) === 'awarded') { res.awarded_now++; continue; }
     const msg = kind === 'knight' ? {
-      text: `⚔️ <b>Ritsarlikka 1 qadam qoldi!</b>\n\nProfilingiz tayyor. Endi faqat kanalimizga obuna bo‘ling — Ritsar unvoni darhol sizniki.\n\nRitsar bo‘lsangiz:\n• muammoni <b>anonim</b> yozasiz\n• <b>Market</b>’da savdo qilasiz\n• jamoa <b>vakansiyalariga</b> ariza berasiz\n\n229 o‘rindan atigi <b>${left} tasi</b> qoldi. Raqamingiz qanchalik kichik bo‘lsa, shunchalik qadrli 👀`,
-      reply_markup: { inline_keyboard: [[{ text: '📢 Obuna bo‘lish', url: `https://t.me/${ch}` }], [{ text: '✅ Tekshirish', callback_data: 'kn:check' }]] },
+      text: `✦ <b>«Asoschi a’zo»ga 1 qadam qoldi!</b>\n\nProfilingiz tayyor. Endi Davraga birinchi postingizni yozing — boshqa talaba ovoz bersa, oltin ✓ belgi sizniki.\n\n229 o‘rindan atigi <b>${left} tasi</b> qoldi. Raqamingiz qanchalik kichik bo‘lsa, shunchalik qadrli 👀`,
+      reply_markup: openKb(),
     } : {
-      text: `👋 <b>Salom! Ovozingiz kerak.</b>\n\nTalabalar muammolari endi to‘g‘ridan-to‘g‘ri fakultetingiz Head’iga boradi. Buning uchun bizga faqat 2 narsa kerak: <b>fakultetingiz va kursingiz</b>.\n\n⏱ 10 soniya, 2 ta bosish.\n\nProfilni to‘ldirganlar Ritsarlikka bir qadam yaqinlashadi — 229 o‘rindan <b>${left} tasi</b> hali bo‘sh.`,
+      text: `👋 <b>Salom! Ovozingiz kerak.</b>\n\nTalabalar muammolari endi to‘g‘ridan-to‘g‘ri fakultetingiz Head’iga boradi. Buning uchun bizga faqat 2 narsa kerak: <b>fakultetingiz va kursingiz</b>.\n\n⏱ 10 soniya, 2 ta bosish.\n\nProfilni to‘ldirganlar «Asoschi a’zo» belgisiga bir qadam yaqinlashadi — 229 o‘rindan <b>${left} tasi</b> hali bo‘sh.`,
       reply_markup: WEBAPP_URL ? { inline_keyboard: [[{ text: '✍️ Profilni to‘ldirish', web_app: { url: WEBAPP_URL + (WEBAPP_URL.includes('?') ? '&' : '?') + 'open=profil' } }]] } : undefined,
     };
     const t = await tg('sendMessage', { chat_id: r.user_id.slice(2), parse_mode: 'HTML', ...msg }).catch(() => null);
