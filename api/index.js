@@ -835,7 +835,8 @@ async function tgSetup() {
   out.webhook = await tg('setWebhook', { url: SELF_URL + '/tg/webhook', secret_token: hookSecret(BOT_TOKEN), allowed_updates: ['message', 'callback_query', 'my_chat_member'] });
   if (WEBAPP_URL) out.menu = await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Ochish', web_app: { url: WEBAPP_URL } } });
   out.commands = await tg('setMyCommands', { commands: [{ command: 'start', description: 'UniVoice ilovasini ochish' }, { command: 'qollanma', description: 'Qo‘llanma video' }, { command: 'vazifam', description: 'Lavozimim: vazifa va huquqlar' }] });
-  out.desc = await tg('setMyShortDescription', { short_description: 'Millat Umidi talabalari ovozi: muammolar, tadbirlar, Skill Swap.' });
+  out.desc = await tg('setMyShortDescription', { short_description: 'UniVoice — talabalar ijtimoiy tarmog‘i: Davra, klublar, tadbirlar, karyera.' });
+  out.about = await tg('setMyDescription', { description: 'UniVoice — talabalar uchun ijtimoiy tarmoq.\n\n💬 Davra: yozing, kuzating, savol bering\n📅 Klublar, tadbirlar, volontyorlik\n💼 Karyera: mos ish chiqsa, bot xabar beradi\n\n«Start»ni bosing 👇' });
   out.me = await tg('getMe', {});
   if (moved()) {
     out.old_menu = await tg('setChatMenuButton', { menu_button: { type: 'default' } }, OLD_TOKEN).catch((e) => String(e));
