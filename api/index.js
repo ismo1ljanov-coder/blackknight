@@ -4,7 +4,7 @@ const DB_HOST = DB_URL ? new URL(DB_URL).hostname : '';
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const CATS = ["O'quv jarayoni", 'Ustozlar bilan', 'Infratuzilma', 'Yotoqxona', 'Oshxona va bufet', 'Sport', 'Tadbirlar', 'Karyera va amaliyot', "Startap va g'oyalar", 'Hamkorlik va chegirma', 'Platforma (bot/sayt)', 'Huquq va adolat', 'Boshqa'];
 const STATUSES = ['yangi', 'qabul', 'jarayonda', 'hal'];
-const KINDS = ['muammo', 'savol', 'kerak', 'elon'];
+const KINDS = ['muammo', 'savol', 'kerak', 'elon', 'post'];
 const MARKET_CATS = ['Kitoblar', 'Darsliklar', 'Kanselyariya', 'Sport', 'Boshqa'];
 const MARKET_COND = { yangi: 'Yangi', yaxshi: 'Yaxshi', ortacha: 'O‘rtacha' };
 const MARKET_PHOTOS = 3;
@@ -2317,8 +2317,8 @@ async function route(req) {
   if (p === '/api/problems' && m === 'POST') {
     if (!validUid(body.uid) || !(await userExists(body.uid))) return bad('Avval profilni to‘ldiring', 401);
     const title = str(body.title, 140);
-    if (title.length < TITLE_MIN) return bad(`Sarlavha kamida ${TITLE_MIN} belgidan iborat bo‘lsin — muammoni aniq yozing`);
     const kind = KINDS.includes(body.kind) ? body.kind : 'muammo';
+    if (title.length < (kind === 'post' || kind === 'kerak' ? 3 : TITLE_MIN)) return bad(kind === 'post' ? 'Biror narsa yozing' : `Birinchi qator kamida ${TITLE_MIN} belgidan iborat bo‘lsin — aniqroq yozing`);
     const photos = (Array.isArray(body.photos) ? body.photos : []).slice(0, PROBLEM_PHOTOS)
       .map((s) => typeof s === 'string' && s.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/)).filter(Boolean);
     if (photos.some((x) => x[2].length > 700000)) return bad('Rasm juda katta');
