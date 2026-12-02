@@ -803,7 +803,7 @@ async function tgWebhook(req) {
 }
 
 // ---- Bot move: the old bot answers everything with a button to the new one.
-const MOVE_TEXT = () => `🔔 <b>Biz yangi botga ko‘chdik!</b>\n\nUniVoice endi shu yerda: @${BOT_USERNAME}\n\nProfilingiz, ballaringiz va postlaringiz to‘liq saqlangan — yangi botda «Start»ni bosing, hammasi joyida bo‘ladi.\n\nBu bot tez orada ishlamay qoladi.`;
+const MOVE_TEXT = () => `🔔 <b>UniVoice yangi botga ko‘chdi!</b>\n\nEndi bu yerda: @${BOT_USERNAME}\n\nYangi nima bor:\n💬 Davra — post yozing, kuzating, layk va repost qiling\n🔒 Anonim savol va muammolar\n💼 Karyera — sizga mos ish chiqsa, bot o‘zi xabar beradi\n\nProfilingiz va postlaringiz to‘liq saqlangan. Pastdagi tugmani bosing va «Start»ni bosing 👇`;
 const moveKb = (tag) => ({ inline_keyboard: [[{ text: '🚀 Yangi botga o‘tish', url: `https://t.me/${BOT_USERNAME}?start=${tag || 'moved'}` }]] });
 async function oldBotReply(upd) {
   const cb = upd.callback_query;
@@ -821,6 +821,9 @@ async function oldBotReply(upd) {
 async function migrateJob() {
   const armed = (await q("SELECT value FROM settings WHERE key='migrate'")).rows[0];
   if (!armed || armed.value !== 'armed' || !moved()) return bad('not armed', 403);
+  // Scheduled sends: nothing goes out before settings 'migrate_after' (ISO time).
+  const after = ((await q("SELECT value FROM settings WHERE key='migrate_after'")).rows[0] || {}).value;
+  if (after && Date.now() < Date.parse(after)) return json({ waiting: after });
   const to = ((await q("SELECT value FROM settings WHERE key='migrate_to'")).rows[0] || {}).value;
   const kind = 'move1';
   let rows;
