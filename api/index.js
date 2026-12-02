@@ -1961,7 +1961,10 @@ async function route(req) {
     const r = await q(`SELECT u.id, u.name, u.major, u.year, u.interests, u.teach, u.learn, u.photo_url, u.contact, u.knight_no, u.title, u.role, u.position, EXISTS(SELECT 1 FROM admins a WHERE a.user_id=u.id) team,
       u.username, (u.id LIKE 'tg%') tg,
       (SELECT status FROM contact_requests WHERE from_id=$2 AND to_id=u.id) out_status,
-      (SELECT json_build_object('id', id, 'status', status) FROM contact_requests WHERE from_id=u.id AND to_id=$2) incoming
+      (SELECT json_build_object('id', id, 'status', status) FROM contact_requests WHERE from_id=u.id AND to_id=$2) incoming,
+      (SELECT count(*) FROM follows WHERE followee_id=u.id)::int followers, (SELECT count(*) FROM follows WHERE follower_id=u.id)::int follows_n,
+      EXISTS(SELECT 1 FROM follows WHERE follower_id=$2 AND followee_id=u.id) i_follow,
+      (SELECT count(*) FROM problems WHERE author_id=u.id AND NOT anon)::int posts_n
       FROM users u WHERE u.id=$1`, [mm[1], uid]);
     if (!r.rowCount) return bad('Talaba topilmadi', 404);
     const u = r.rows[0];
@@ -1970,7 +1973,7 @@ async function route(req) {
     const canWrite = u.tg && u.id !== uid && (u.contact === 'open' || u.out_status === 'accepted' || (inc && inc.status === 'accepted'));
     const relation = u.id === uid ? 'me' : canWrite ? 'open' : inc && inc.status === 'pending' ? 'incoming'
       : u.out_status ? 'pending' : !u.tg ? 'unavailable' : 'none';
-    return json({ person: { position: u.team || u.role === 'leader' ? u.position : null, role: u.role, team: u.team, service: await serviceOf(u.id), title: u.title, knight_no: u.knight_no, id: u.id, name: u.name, major: u.major, year: u.year, interests: u.interests, teach: u.teach, learn: u.learn,
+    return json({ person: { followers: u.followers, follows_n: u.follows_n, i_follow: u.i_follow, posts_n: u.posts_n, position: u.team || u.role === 'leader' ? u.position : null, role: u.role, team: u.team, service: await serviceOf(u.id), title: u.title, knight_no: u.knight_no, id: u.id, name: u.name, major: u.major, year: u.year, interests: u.interests, teach: u.teach, learn: u.learn,
       photo_url: u.photo_url, relation, username: canWrite ? u.username : null, request_id: inc ? inc.id : null } });
   }
   if ((mm = p.match(/^\/api\/people\/([a-zA-Z0-9_-]+)\/write$/)) && m === 'POST') {
@@ -2143,11 +2146,15 @@ async function route(req) {
     const tag = str(url.searchParams.get('tag') || '', 30).toLowerCase().replace(/[^\p{L}\p{N}_]/gu, '').replace(/_/g, '\\_');
     const params = [uid];
     let where = all ? (tab === 'done' ? "p.status='hal'" : 'TRUE') : tab === 'done' ? "p.status='hal'" : "p.status<>'hal'";
+    // "Kuzatayotganlarim": posts by people I follow (never their anonymous ones) and posts they reposted.
+    const following = tab === 'following';
+    if (following) where += ` AND ((p.author_id IN (SELECT followee_id FROM follows WHERE follower_id=$1) AND NOT p.anon)
+      OR EXISTS (SELECT 1 FROM reposts rp JOIN follows f ON f.followee_id=rp.user_id WHERE rp.problem_id=p.id AND f.follower_id=$1))`;
     // Plain questions live in their own FAQ list, not mixed into the main feed.
     if (kind) where += ` AND p.kind='${kind}'`; else if (!all) where += " AND p.kind<>'savol'";
     if (cat) { params.push(cat); where += ` AND p.category=$${params.length}`; }
     if (tag) { params.push('%#' + tag + '%'); where += ` AND (p.title || ' ' || coalesce(p.body,'')) ILIKE $${params.length}`; }
-    const order = tab === 'new' ? 'p.created_at DESC' : tab === 'done' ? 'p.resolved_at DESC NULLS LAST'
+    const order = following ? 'greatest(p.created_at, coalesce(rb.at, p.created_at)) DESC' : tab === 'new' ? 'p.created_at DESC' : tab === 'done' ? 'p.resolved_at DESC NULLS LAST'
       : tab === 'hot' ? '(count_votes + 1) / power(extract(epoch from (now() - p.created_at)) / 3600 + 2, 1.5) DESC, p.created_at DESC'
       : 'votes DESC, p.created_at DESC';
     const r = await q(`SELECT p.id, p.kind, p.title, p.body, p.category, p.status, p.created_at, p.anon,
@@ -2159,9 +2166,17 @@ async function route(req) {
       (SELECT count(*) FROM problem_comments c WHERE c.problem_id=p.id)::int comments,
       EXISTS(SELECT 1 FROM problem_comments c WHERE c.problem_id=p.id AND c.team) answered,
       (SELECT coalesce(json_agg(ph.id ORDER BY ph.pos), '[]') FROM problem_photos ph WHERE ph.problem_id=p.id) photos,
-      (p.dekanat_at IS NOT NULL) dekanat
+      (p.dekanat_at IS NOT NULL) dekanat,
+      CASE WHEN p.anon THEN NULL ELSE p.author_id END author_id, CASE WHEN p.anon THEN NULL ELSE u.photo_url END author_photo,
+      CASE WHEN p.anon THEN NULL ELSE u.major END author_major, CASE WHEN p.anon THEN NULL ELSE u.year END author_year,
+      (NOT p.anon AND EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followee_id=p.author_id)) following,
+      (SELECT count(*) FROM reposts r2 WHERE r2.problem_id=p.id)::int reposts,
+      EXISTS(SELECT 1 FROM reposts r2 WHERE r2.problem_id=p.id AND r2.user_id=$1) reposted,
+      rb.name repost_by
       FROM problems p LEFT JOIN users u ON u.id=p.author_id
       CROSS JOIN LATERAL (SELECT count(*)::float count_votes FROM votes v WHERE v.problem_id=p.id) cv
+      LEFT JOIN LATERAL (SELECT ru.name, rp.created_at at FROM reposts rp JOIN follows f ON f.followee_id=rp.user_id AND f.follower_id=$1
+        JOIN users ru ON ru.id=rp.user_id WHERE rp.problem_id=p.id ORDER BY rp.created_at DESC LIMIT 1) rb ON TRUE
       WHERE ${where} ORDER BY ${order} LIMIT 100`, params);
     return json({ problems: r.rows, review_at: REVIEW_AT, dekanat_at: DEKANAT_AT });
   }
@@ -2169,6 +2184,24 @@ async function route(req) {
     const r = await q('SELECT mime, data FROM problem_photos WHERE id=$1', [+mm[1]]);
     if (!r.rowCount) return new Response('not found', { status: 404, headers: CORS });
     return new Response(Buffer.from(r.rows[0].data, 'base64'), { headers: { 'content-type': r.rows[0].mime, 'cache-control': 'public, max-age=31536000, immutable', ...CORS } });
+  }
+  // ---- social: follow a student, repost a post (both toggles)
+  if (p === '/api/follow' && m === 'POST') {
+    const target = str(body.target, 40);
+    if (!validUid(body.uid) || !(await userExists(body.uid))) return bad('Avval profilni to‘ldiring', 401);
+    if (!target || target === body.uid || !(await userExists(target))) return bad('Talaba topilmadi', 404);
+    const del = await q('DELETE FROM follows WHERE follower_id=$1 AND followee_id=$2 RETURNING 1 x', [body.uid, target]);
+    if (!del.rowCount) await q('INSERT INTO follows (follower_id, followee_id) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING 1 x', [body.uid, target]);
+    const n = (await q('SELECT count(*)::int n FROM follows WHERE followee_id=$1', [target])).rows[0].n;
+    return json({ following: !del.rowCount, followers: n });
+  }
+  if ((mm = p.match(/^\/api\/problems\/(\d+)\/repost$/)) && m === 'POST') {
+    if (!validUid(body.uid) || !(await userExists(body.uid))) return bad('Avval profilni to‘ldiring', 401);
+    if (!(await q('SELECT 1 x FROM problems WHERE id=$1', [+mm[1]])).rowCount) return bad('Post topilmadi', 404);
+    const del = await q('DELETE FROM reposts WHERE user_id=$1 AND problem_id=$2 RETURNING 1 x', [body.uid, +mm[1]]);
+    if (!del.rowCount) await q('INSERT INTO reposts (user_id, problem_id) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING 1 x', [body.uid, +mm[1]]);
+    const n = (await q('SELECT count(*)::int n FROM reposts WHERE problem_id=$1', [+mm[1]])).rows[0].n;
+    return json({ reposted: !del.rowCount, reposts: n });
   }
   // ---- comments: anyone with a profile can comment; team answers are marked and tell the author
   if ((mm = p.match(/^\/api\/problems\/(\d+)\/comments$/)) && m === 'GET') {

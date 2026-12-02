@@ -394,6 +394,38 @@ nav button.create svg{width:26px;height:26px}
 .jtag{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(var(--wh),.08);color:var(--muted);white-space:nowrap}
 .jcard .ufoot{flex-wrap:wrap}.jcard .jopen{margin-left:auto}
 .jtext{font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.xtabs{display:flex;border-bottom:1px solid var(--line);margin:0 -4px}
+.xtabs button{flex:1;height:44px;border:0;background:none;color:var(--muted);font:700 14px var(--font);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+.xtabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:#3fe3f2}
+.xcompose{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:16px;background:var(--glass);color:var(--muted);font:600 15px var(--font);text-align:left;cursor:pointer}
+.xcompose>span:nth-child(2){flex:1}
+.xcp{padding:6px 14px;border-radius:999px;background:var(--metal);color:#061024;font-size:13px;font-weight:800}
+.xfeed{display:flex;flex-direction:column;border-top:1px solid var(--line);margin:0 -4px}
+.xpost{padding:12px 4px;border-bottom:1px solid var(--line)}
+.xpost.elon{background:linear-gradient(90deg,rgba(63,227,242,.06),transparent)}
+.xrp{font-size:12px;font-weight:700;color:var(--dim);margin:0 0 6px 50px}
+.xrow{display:flex;gap:10px;align-items:flex-start}
+.xav{flex:none;border:0;background:none;padding:0;cursor:pointer}
+.xav .pava,.xcompose .pava{width:40px;height:40px;font-size:15px}
+.xlogo{width:40px;height:40px;object-fit:contain}
+.xb{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.xh{display:flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}
+.xn{font-weight:800;font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xn .linkname{font:inherit;color:inherit;padding:0}
+.xv{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#3fe3f2;color:#061024;font-size:10px;font-weight:900}
+.xm{font-size:13px;color:var(--dim)}
+.xfollow{margin-left:auto;height:28px;padding:0 12px;border-radius:999px;border:1px solid #3fe3f2;background:none;color:#3fe3f2;font:800 12px var(--font);cursor:pointer}
+.xsub{font-size:12px;color:var(--dim);margin-top:-3px}
+.xt{display:flex;flex-direction:column;gap:3px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.xt b{font-weight:700}.xt span{color:var(--muted);white-space:pre-wrap}
+.xpost .thumb{display:block;position:relative;width:100%;height:190px;border-radius:16px;object-fit:cover;border:0;padding:0;background:rgba(var(--wh),.05)}
+.xpc{position:absolute;right:8px;bottom:8px;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.6);font-size:12px;font-weight:800;color:#fff}
+.xpost .ladderbar{display:flex;flex-direction:column;gap:5px}.xpost .ladderbar .small{font-size:12px}
+.xact{display:flex;gap:28px;margin-top:2px}
+.xact button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 0;color:var(--dim);font:700 13px var(--font);font-variant-numeric:tabular-nums;cursor:pointer}
+.xact .rp[aria-pressed="true"]{color:#7fe8c4}.xact .lk[aria-pressed="true"]{color:#ff8fa8}
+.xact svg{width:17px;height:17px}
+.xstats{display:flex;gap:16px;justify-content:center;font-size:13px;color:var(--muted)}.xstats b{color:var(--fg)}
 .compose{display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--muted);font:600 14px var(--font);text-align:left;cursor:pointer}
 .compose .ct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .compose .ch{font-size:12px;color:#6FA3FF;white-space:nowrap}
@@ -456,7 +488,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-02.2';
+const BUILD = '2026-12-02.3';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -649,18 +681,31 @@ function davraCard(p) {
   const photos = p.photos || [];
   const adminRow = (S.leader && p.mine && kind === 'elon') ? `<div class="admin"><button class="del" data-delp="${p.id}">O‘chirish</button></div>` : '';
   const state = kind !== 'muammo' ? '' : p.status === 'hal' ? '<div class="ustate ok">✓ Hal qilindi</div>' : '';
-  return `<article class="glass ucard${kind === 'elon' ? ' elon' : ''}">
-    <div class="umeta">${whoOf(p)} · ${ago(p.created_at)}</div>
-    <button class="titlebtn" data-open="${p.id}"><h3>${esc(p.title)}</h3></button>
-    <div class="utags">${postTags(p).map((t) => `<button class="utag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}</div>
-    ${photos.length ? `<button class="thumb" data-open="${p.id}" aria-label="Rasmni ko‘rish"><img class="thumb" style="margin:0" src="${pImg(photos[0])}" alt="" loading="lazy"></button>` : ''}
-    ${lad ? `<div class="ladderbar"><div class="bar"><i style="width:${lad.pct}%"></i></div><span class="small">${lad.txt}</span></div>` : state}
-    <div class="ufoot">
-      <button class="uvote" data-vote="${p.id}" aria-pressed="${p.voted}" aria-label="Ovoz berish, ${p.votes} ovoz"><span aria-hidden="true">▲</span>${p.votes}</button>
-      <button class="cmt" data-open="${p.id}" aria-label="${p.comments || 0} ta izoh">${ICON_CMT}${p.comments || 0}</button>
-      ${p.answered ? '<span class="answered">🛡 Jamoa javob berdi</span>' : ''}${photos.length > 1 ? `<span class="small" style="font-size:12px">📷 ${photos.length}</span>` : ''}
-    </div>
-    ${adminRow}
+  const person = p.author_id && kind !== 'elon' ? p.author_id : '';
+  const av = person ? `<button class="xav" data-person="${esc(person)}" aria-label="${esc(p.author || 'Talaba')} sahifasi">${avatar({ name: p.author, photo_url: p.author_photo })}</button>`
+    : `<span class="xav">${kind === 'elon' ? `<img src="${LOGO}" alt="" class="xlogo">` : '<span class="pava" aria-hidden="true">?</span>'}</span>`;
+  const sub = person ? [p.author_major, p.author_year && p.author_year + '-kurs'].filter(Boolean).join(' · ') : '';
+  const body = String(p.body || '').trim();
+  const canFollow = person && !p.mine && !p.following;
+  return `<article class="xpost${kind === 'elon' ? ' elon' : ''}">
+    ${p.repost_by ? `<div class="xrp">↻ ${esc(p.repost_by)} repost qildi</div>` : ''}
+    <div class="xrow">${av}
+    <div class="xb">
+      <div class="xh"><span class="xn">${person ? `<button class="linkname" data-person="${esc(person)}">${whoOf(p)}</button>` : whoOf(p)}</span>${person && p.author_knight ? '<span class="xv" title="Tasdiqlangan talaba" aria-label="Tasdiqlangan talaba">✓</span>' : ''}<span class="xm">· ${ago(p.created_at)}</span>
+        ${canFollow ? `<button class="xfollow" data-follow="${esc(person)}">Kuzatish</button>` : ''}</div>
+      ${sub ? `<div class="xsub">${esc(sub)}</div>` : ''}
+      <button class="titlebtn" data-open="${p.id}"><div class="xt"><b>${esc(p.title)}</b>${body ? `<span>${esc(body.slice(0, 240))}${body.length > 240 ? '…' : ''}</span>` : ''}</div></button>
+      <div class="utags">${postTags(p).map((t) => `<button class="utag" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}</div>
+      ${photos.length ? `<button class="thumb" data-open="${p.id}" aria-label="Rasmni ko‘rish"><img class="thumb" style="margin:0" src="${pImg(photos[0])}" alt="" loading="lazy">${photos.length > 1 ? `<span class="xpc">+${photos.length - 1}</span>` : ''}</button>` : ''}
+      ${lad ? `<div class="ladderbar"><div class="bar"><i style="width:${lad.pct}%"></i></div><span class="small">${lad.txt}</span></div>` : state}
+      ${p.answered ? '<div class="answered" style="font-size:12px">🛡 Jamoa javob berdi</div>' : ''}
+      <div class="xact">
+        <button data-open="${p.id}" aria-label="${p.comments || 0} ta izoh">${ICON_CMT}<span>${p.comments || 0}</span></button>
+        <button class="rp" data-repost="${p.id}" aria-pressed="${!!p.reposted}" aria-label="Repost, ${p.reposts || 0}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>${p.reposts || 0}</span></button>
+        <button class="lk" data-vote="${p.id}" aria-pressed="${p.voted}" aria-label="${kind === 'muammo' ? 'Ovoz berish' : 'Yoqdi'}, ${p.votes}"><svg width="17" height="17" viewBox="0 0 24 24" fill="${p.voted ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.3C1.2 8.4 3.3 5 6.6 5c2 0 3.4 1.1 5.4 3 2-1.9 3.4-3 5.4-3 3.3 0 5.4 3.4 4.1 6.7C19.5 16.4 12 21 12 21Z"/></svg><span>${p.votes}</span></button>
+      </div>
+      ${adminRow}
+    </div></div>
   </article>`;
 }
 function viewDavra() {
@@ -668,19 +713,16 @@ function viewDavra() {
   if (S.problems === null) list = '<div class="skeleton"></div><div class="skeleton"></div>';
   else if (!S.problems.length) list = S.tag
     ? `<div class="glass empty"><b>#${esc(S.tag)} bilan hali post yo‘q</b>Birinchi bo‘lib yozing — matnga #${esc(S.tag)} qo‘shing.</div>`
-    : S.ptab === 'done' ? '<div class="glass empty"><b>Hali hal qilingan post yo‘q</b>Natijalar shu yerda chiqadi.</div>'
-    : '<div class="glass empty"><b>Davra hali bo‘sh</b>Birinchi bo‘lib yozing: tepadagi «Davraga yozing» maydonini bosing.</div>';
+    : S.ptab === 'following' ? '<div class="glass empty"><b>Hali hech kimni kuzatmayapsiz</b>Postlardagi «Kuzatish» tugmasini bosing — o‘sha talabalar postlari va repostlari shu yerda chiqadi.</div>'
+    : '<div class="glass empty"><b>Davra hali bo‘sh</b>Birinchi bo‘lib yozing: tepadagi maydonni bosing.</div>';
   else list = S.problems.map(davraCard).join('');
-  const sorts = [['hot', 'Dolzarb'], ['new', 'Yangi'], ['top', 'Top']];
+  const tabs = [['hot', 'Siz uchun'], ['following', 'Kuzatayotganlarim'], ['new', 'Millat Umidi']];
+  const me = S.me || {};
   return `<header class="head"><img class="logo" src="${LOGO}" alt="UniVoice logotipi"><div class="grow"><div class="team"><span class="wu">Uni</span><span class="wv">Voice</span></div><div class="uni">Millat Umidi University</div></div>${meButton()}</header>` + offlineNote() + `
-  <button class="compose" data-act="new"><span aria-hidden="true">✎</span><span class="ct">Davraga yozing…</span><span class="ch">#muammo #savol</span></button>
-  <div class="usort" role="group" aria-label="Saralash">
-    ${sorts.map(([k, l]) => `<button data-ptab="${k}" aria-pressed="${S.ptab === k}">${l}</button>`).join('')}
-    ${S.tag ? `<button class="on" data-untag aria-label="#${esc(S.tag)} filtrini olib tashlash">#${esc(S.tag)} ✕</button>` : ''}
-    <button class="uscope" data-scope="${S.scope === 'all' ? 'mine' : 'all'}" aria-label="Davrani almashtirish">${S.scope === 'all' ? 'Barcha univerlar' : 'Millat Umidi'} ⇄</button>
-  </div>
-  ${S.scope === 'all' ? '<div class="small" style="padding:0 4px">Boshqa universitetlar qo‘shilganda ularning postlari ham shu yerda chiqadi. Hozircha Millat Umidi postlari.</div>' : ''}
-  <div class="list">${list}</div>`;
+  <div class="xtabs" role="tablist" aria-label="Lenta">${tabs.map(([k, l]) => `<button role="tab" data-ptab="${k}" aria-selected="${S.ptab === k}">${l}</button>`).join('')}</div>
+  <button class="xcompose" data-act="new">${avatar({ name: me.name, photo_url: me.photo_url })}<span>Nima gap${me.name ? ', ' + esc(firstName(me.name)) : ''}?</span><span class="xcp">Post</span></button>
+  ${S.tag ? `<div class="usort"><button class="on" data-untag aria-label="#${esc(S.tag)} filtrini olib tashlash">#${esc(S.tag)} ✕</button></div>` : ''}
+  <div class="xfeed">${list}</div>`;
 }
 
 function viewOvoz() {
@@ -1206,6 +1248,8 @@ async function personSheet(id) {
   sh.innerHTML = sheetTop('Talaba') + `
     <div class="psheet">${avatar(p)}<h2>${esc(p.name)}</h2>${p.title === 'Founder' ? '<span class="pill knpill">✦ Founder</span>' : ''}${p.team ? `<span class="pill knpill">◆ Jamoa${p.position ? ' · ' + esc(p.position) : ''}</span>` : ''}${p.role === 'volunteer' ? '<span class="pill knpill">✧ Volontyor</span>' : ''}${p.role === 'leader' ? `<span class="pill ldpill">◇ ${esc(p.position || 'Yetakchi')}</span>` : ''}${p.knight_no ? `<span class="pill knpill">♞ Birinchi ritsar #${p.knight_no}</span>` : ''}
       <div class="small">${esc([p.major, p.year && p.year + '-kurs'].filter(Boolean).join(' · ') || 'Millat Umidi talabasi')}</div>
+      ${UV && p.followers !== undefined ? `<div class="xstats"><span><b>${p.posts_n || 0}</b> post</span><span><b id="ps-fol">${p.followers}</b> kuzatuvchi</span><span><b>${p.follows_n}</b> kuzatadi</span></div>
+        ${p.relation !== 'me' ? `<button class="${p.i_follow ? 'btn ghost' : 'primary'}" id="ps-follow" style="min-width:160px">${p.i_follow ? 'Kuzatyapsiz ✓' : 'Kuzatish'}</button>` : ''}` : ''}
       ${(p.interests || []).length ? `<div class="chips" style="justify-content:center">${p.interests.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
     </div>
     ${p.teach || p.learn ? `<div class="swap"><div class="t"><small>O‘rgatadi</small><b>${esc(p.teach || '—')}</b></div><div class="l"><small>O‘rganadi</small><b>${esc(p.learn || '—')}</b></div></div>` : ''}
@@ -1214,6 +1258,14 @@ async function personSheet(id) {
     ${svAdmin}
     ${isAdmin ? `<a class="btn ghost" href="admin.html#people:${encodeURIComponent(p.id)}" style="display:flex;align-items:center;justify-content:center;text-decoration:none">📊 Admin panelda boshqarish</a>` : ''}
     <div class="err" id="ps-err" role="alert"></div>`;
+  const pf = $('#ps-follow', sh);
+  if (pf) pf.addEventListener('click', async () => {
+    if (!needProfile(null)) return;
+    pf.disabled = true;
+    try { const r = await api('/api/follow', { method: 'POST', body: { uid, target: p.id } }); pf.textContent = r.following ? 'Kuzatyapsiz ✓' : 'Kuzatish'; pf.className = r.following ? 'btn ghost' : 'primary'; $('#ps-fol', sh).textContent = r.followers; (S.problems || []).forEach((x) => { if (x.author_id === p.id) x.following = r.following; }); }
+    catch (x) { $('#ps-err', sh).textContent = x.message; }
+    pf.disabled = false;
+  });
   const ldf = $('#ldform', sh);
   if (ldf) {
     const saveLd = async (name) => {
@@ -2281,6 +2333,19 @@ document.addEventListener('click', async (e) => {
   if (d.untag !== undefined) { S.tag = ''; S.problems = null; render(); await loadProblems(); render(); return; }
   if (d.tab) { S.tab = d.tab; render(); window.scrollTo(0, 0); refresh(); if (d.tab === 'market' && !store.get('bk_mk_intro')) marketIntro(); return; }
   if (d.kind !== undefined && t.closest('.kinds')) { S.kind = d.kind; if (S.ptab === 'done' && S.kind && S.kind !== 'muammo') S.ptab = 'top'; S.problems = null; render(); await loadProblems(); render(); return; }
+  if (d.follow) {
+    if (!needProfile(null)) return;
+    try { const r = await api('/api/follow', { method: 'POST', body: { uid, target: d.follow } }); (S.problems || []).forEach((x) => { if (x.author_id === d.follow) x.following = r.following; }); toast(r.following ? 'Kuzatyapsiz — postlari «Kuzatayotganlarim»da chiqadi' : 'Kuzatish to‘xtatildi'); }
+    catch (err) { toast(err.message); }
+    render(); return;
+  }
+  if (d.repost) {
+    if (!needProfile(null)) return;
+    const x = (S.problems || []).find((y) => y.id == d.repost);
+    try { const r = await api(`/api/problems/${d.repost}/repost`, { method: 'POST', body: { uid } }); if (x) { x.reposted = r.reposted; x.reposts = r.reposts; } toast(r.reposted ? 'Repost qilindi — kuzatuvchilaringiz ko‘radi' : 'Repost olib tashlandi'); }
+    catch (err) { toast(err.message); }
+    render(); return;
+  }
   if (d.ptab) { S.ptab = d.ptab; S.problems = null; render(); await loadProblems(); render(); return; }
   if (d.act === 'new') return newProblemSheet();
   if (d.newclub !== undefined) return clubFormSheet(null);
