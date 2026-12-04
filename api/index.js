@@ -747,6 +747,24 @@ async function tgWebhook(req) {
       return json({ ok: true });
     }
     if (text.startsWith('/start')) await q(`INSERT INTO bot_starts (user_id) VALUES ($1) ON CONFLICT (user_id) DO UPDATE SET last_at=now() RETURNING 1 x`, [me]).catch(() => {});
+    // First-snow care note: t.me/<bot>?start=gm_<tgid> — someone told you to dress warmly.
+    const gm = text.match(/^\/start\s+gm_(\d+)/);
+    if (gm) {
+      const nm = [msg.from.first_name, msg.from.last_name].filter(Boolean).join(' ').slice(0, 60) || msg.from.username || 'Talaba';
+      await q('INSERT INTO users (id, name, username) VALUES ($1,$2,$3) ON CONFLICT (id) DO NOTHING RETURNING 1 x', [me, nm, msg.from.username ? String(msg.from.username).toLowerCase().slice(0, 40) : null]);
+      const myName = msg.from.first_name || callName(nm), fromId = 'tg' + gm[1];
+      const sender = fromId !== me ? (await q('SELECT name FROM users WHERE id=$1', [fromId])).rows[0] : null;
+      const sName = sender ? callName(sender.name) : '';
+      const kb = { inline_keyboard: [[{ text: '🧣 Men ham aytib qo‘yay', url: careShare(msg.from.id, myName) }]] };
+      if (WEBAPP_URL) kb.inline_keyboard.push([{ text: '☃️ UniVoice’ni ochish', web_app: { url: WEBAPP_URL } }]);
+      await tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', text: `🧣 ${sName ? `<b>${esc(sName)}</b> siz haqingizda o‘ylayapti` : 'Kimdir siz haqingizda o‘ylayapti'}:\n\n<i>«Qalinroq kiyining, bosh kiyimni unutmang!»</i>\n\nBirinchi qor muborak ❄️ Siz ham kimgadir shu gapni aytib qo‘ying 👇`, reply_markup: kb });
+      if (sender) {
+        const note = { chat_id: fromId.slice(2), parse_mode: 'HTML', text: `🧣 ${esc(myName)} xabaringizni o‘qidi. G‘amxo‘rligingiz yetib bordi ❄️` };
+        const r1 = await tg('sendMessage', note).catch(() => null);
+        if (!(r1 && r1.ok) && moved()) await tg('sendMessage', note, OLD_TOKEN).catch(() => {});
+      }
+      return json({ ok: true });
+    }
     // First-snow game: t.me/<bot>?start=qor_<tgid> — a friend "threw a snowball"; the receiver can throw one back.
     const qm = text.match(/^\/start\s+qor(?:_(\d+))?/);
     if (qm) {
@@ -2784,6 +2802,11 @@ function snowShare(tgId, name) {
   const text = `❄️ ${name} senga qor otdi! Qaytarib ot 👇`;
   return `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
 }
+function careShare(tgId, name) {
+  const link = `https://t.me/${BOT_USERNAME}?start=gm_${tgId}`;
+  const text = `❄️ Birinchi qor! Qalinroq kiyin, bosh kiyimingni unutma 🧣${name ? '\n— ' + name : ''}`;
+  return `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+}
 async function snowJob(to, budgetMs = 0) {
   const tag = 'snow1';
   const rows = to ? (await q("SELECT $1::text user_id, (SELECT name FROM users WHERE id=$1) name", [to])).rows
@@ -2796,8 +2819,8 @@ async function snowJob(to, budgetMs = 0) {
   for (const r of rows) {
     if (budgetMs && Date.now() - started > budgetMs) { res.stopped = 'time'; break; }
     const id = r.user_id.slice(2), nm = r.name ? callName(r.name) : '';
-    const text = `❄️ <b>Birinchi qor muborak${nm ? ', ' + esc(nm) : ''}!</b>\n\nShaharga bu qishning birinchi qori tushdi ☃️ Bunday kunni yolg‘iz o‘tkazib bo‘lmaydi.\n\nKeling, qor jangi qilamiz: tugmani bosing, do‘stingizni tanlang — unga sizdan qor uchib boradi 😄 U qaytarib otsa, bot sizga aytadi.\n\nIssiq choy va iliq qish tilaymiz! 🧣\n<i>— UniVoice jamoasi</i>`;
-    const kb = { inline_keyboard: [[{ text: '❄️ Do‘stimga qor otish', url: snowShare(id, nm || 'Do‘sting') }], [{ text: '☃️ UniVoice’ni ochish', url: `https://t.me/${BOT_USERNAME}?start=qor` }]] };
+    const text = `❄️ <b>Birinchi qor muborak${nm ? ', ' + esc(nm) : ''}!</b>\n\nUydagilar hozir yozib ulgurgan bo‘lsa kerak: <i>«Qalinroq kiyin, bosh kiyimingni unutma!»</i> 🧣\n\nBu gapni hamma kutadi. Kimdir uydagilaridan, kimdir esa yuragidagi bitta insondan… u esa uyalib aytolmay yuribdi 🙈\n\nShuning uchun bugun biz aytamiz: <b>qalinroq kiyining, bosh kiyimni esdan chiqarmang.</b> Sizni o‘ylaydiganlar bor — hech bo‘lmasa UniVoice jamoasi 😊\n\nSiz ham kimgadir shu gapni aytib qo‘ying — bitta tugma 👇`;
+    const kb = { inline_keyboard: [[{ text: '🧣 Yaqinimga «qalin kiyin» deyish', url: careShare(id, nm || '') }], [{ text: '❄️ Do‘stimga qor otish', url: snowShare(id, nm || 'Do‘sting') }], [{ text: '☃️ UniVoice’ni ochish', url: `https://t.me/${BOT_USERNAME}?start=qor` }]] };
     const t = await tg('sendMessage', { chat_id: id, parse_mode: 'HTML', text, reply_markup: kb, disable_web_page_preview: true }, moved() ? OLD_TOKEN : undefined).catch(() => null);
     const ok = !!(t && t.ok); res[ok ? 'sent' : 'failed']++;
     if (!to) await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, tag, ok]);
