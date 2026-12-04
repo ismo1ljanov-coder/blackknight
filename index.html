@@ -516,7 +516,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-03.5';
+const BUILD = '2026-12-04.1';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -2339,7 +2339,8 @@ function newPostSheetUV() {
   const photos = [];
   openSheet(sheetTop('Post yozish') + `
     <form id="xp" style="display:flex;flex-direction:column;gap:12px" novalidate>
-      <div class="xcwrap">${avatar({ name: me.name, photo_url: me.photo_url })}<textarea id="xp-text" rows="5" maxlength="2100" placeholder="Nima gap? Muammo bo‘lsa #muammo, savol bo‘lsa #savol yozing"></textarea></div>
+      <div class="xcwrap">${avatar({ name: me.name, photo_url: me.photo_url })}<textarea id="xp-text" rows="5" maxlength="2100" placeholder="Nima gap? Istalgan #heshteg qo‘shing — masalan #birinchiqor"></textarea></div>
+      <div class="small" style="margin-bottom:-4px">Heshtegsiz ham joylasa bo‘ladi. Tur kerak bo‘lsa:</div>
       <div class="xchips" id="xp-tags">${['#muammo', '#savol', '#kerak'].map((t) => `<button type="button" class="chip" data-addtag="${t}">${t}</button>`).join('')}</div>
       <div class="pickers" id="xp-pics"></div><div id="xp-vid"></div><div id="xp-vbot"></div>
       <input id="xp-file" type="file" accept="image/*" multiple hidden><input id="xp-vfile" type="file" accept="video/*" hidden>
