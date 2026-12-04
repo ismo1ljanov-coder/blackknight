@@ -2821,7 +2821,10 @@ async function snowJob(to, budgetMs = 0) {
     const id = r.user_id.slice(2), nm = r.name ? callName(r.name) : '';
     const text = `❄️ <b>Birinchi qor muborak${nm ? ', ' + esc(nm) : ''}!</b>\n\nUydagilar hozir yozib ulgurgan bo‘lsa kerak: <i>«Qalinroq kiyin, bosh kiyimingni unutma!»</i> 🧣\n\nBu gapni hamma kutadi. Kimdir uydagilaridan, kimdir esa yuragidagi bitta insondan… u esa uyalib aytolmay yuribdi 🙈\n\nShuning uchun bugun biz aytamiz: <b>qalinroq kiyining, bosh kiyimni esdan chiqarmang.</b> Sizni o‘ylaydiganlar bor — hech bo‘lmasa UniVoice jamoasi 😊\n\nSiz ham kimgadir shu gapni aytib qo‘ying — bitta tugma 👇`;
     const kb = { inline_keyboard: [[{ text: '🧣 Yaqinimga «qalin kiyin» deyish', url: careShare(id, nm || '') }], [{ text: '❄️ Do‘stimga qor otish', url: snowShare(id, nm || 'Do‘sting') }], [{ text: '☃️ UniVoice’ni ochish', url: `https://t.me/${BOT_USERNAME}?start=qor` }]] };
-    const t = await tg('sendMessage', { chat_id: id, parse_mode: 'HTML', text, reply_markup: kb, disable_web_page_preview: true }, moved() ? OLD_TOKEN : undefined).catch(() => null);
+    const payload = { chat_id: id, parse_mode: 'HTML', text, reply_markup: kb, disable_web_page_preview: true };
+    // New bot first (people who moved or joined after the move); the old bot reaches everyone else.
+    let t = await tg('sendMessage', payload).catch(() => null);
+    if (!(t && t.ok) && moved()) t = await tg('sendMessage', payload, OLD_TOKEN).catch(() => null);
     const ok = !!(t && t.ok); res[ok ? 'sent' : 'failed']++;
     if (!to) await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, tag, ok]);
     await new Promise((z) => setTimeout(z, 50));
