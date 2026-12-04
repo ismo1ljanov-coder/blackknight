@@ -453,6 +453,19 @@ nav button.create svg{width:26px;height:26px}
 .gopts.row .gopt{flex:1 1 30%;text-align:center}
 .gopt[aria-pressed="true"]{border-color:#3fe3f2;background:rgba(63,227,242,.12)}
 .gnav{display:flex;gap:10px;margin-top:auto;padding-top:8px}.gnav .primary{flex:1}
+.logowrap{position:relative;display:inline-flex;flex:none}
+body.winter .logowrap::after{content:'';position:absolute;left:12%;right:12%;top:-3px;height:9px;border-radius:9px 9px 4px 4px;background:#f2f6ff;box-shadow:0 2px 0 #c9d7ff;pointer-events:none}
+body.winter nav::before{content:'';position:absolute;left:10px;right:10px;top:-6px;height:11px;background:#eef3ff;border-radius:10px 10px 4px 4px;pointer-events:none;clip-path:polygon(0 60%,5% 30%,12% 55%,20% 20%,28% 50%,36% 25%,45% 55%,54% 15%,62% 50%,70% 25%,78% 55%,86% 20%,93% 50%,100% 35%,100% 100%,0 100%)}
+#snowfx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:25}
+.cdown{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:16px;border:1px solid rgba(143,240,248,.3);background:linear-gradient(135deg,rgba(63,227,242,.14),rgba(154,107,255,.14));color:var(--fg);text-align:left;cursor:pointer;font:inherit}
+.cdown .ci{font-size:28px}.cdown .ct{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.cdown .cl{font-size:12px;color:var(--muted)}.cdown .ct b{font-size:16px}
+.cdown .cn{display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--muted)}.cdown .cn b{font-size:24px;color:#fff;line-height:1}
+.snowrow{display:flex;justify-content:space-between;align-items:center;width:100%;color:var(--fg);font:600 15px var(--font);cursor:pointer}.snowrow b{color:#3fe3f2}
+.callist{display:flex;flex-direction:column;gap:8px}.calmonth{font-size:13px;font-weight:800;color:var(--muted);margin:10px 4px 0;text-transform:capitalize}
+.calrow{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--glass);color:var(--fg);text-align:left;font:inherit}
+.calrow .cdate{display:flex;flex-direction:column;align-items:center;width:46px;flex:none;border-radius:10px;padding:4px 0;background:rgba(var(--wh),.06)}.calrow .cdate b{font-size:20px;line-height:1.1}.calrow .cdate span{font-size:10px;color:var(--muted)}
+.calrow .cbody{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.calrow .cleft{font-size:12px;color:var(--muted);white-space:nowrap}
+.cal-dam .cdate{background:rgba(255,143,168,.16);color:#ffb3c4}.cal-muhim .cdate{background:rgba(63,227,242,.12);color:#8ff0f8}.cal-uni .cdate{background:rgba(154,107,255,.16);color:#c3a8ff}
 .xstats{display:flex;gap:16px;justify-content:center;font-size:13px;color:var(--muted)}.xstats b{color:var(--fg)}
 .compose{display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--muted);font:600 14px var(--font);text-align:left;cursor:pointer}
 .compose .ct{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -516,7 +529,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-04.1';
+const BUILD = '2026-12-04.2';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -647,7 +660,8 @@ function meButton() {
   const pic = me.photo_url ? `<img src="${esc(me.photo_url)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : esc((me.name || '♞').trim().charAt(0).toUpperCase());
   return `<button class="iconbtn meava" data-tab="profil" aria-label="Profil"${on ? ' aria-current="page"' : ''}>${pic}<span class="dot" id="reqdot"${(S.requests || []).length ? '' : ' hidden'}></span></button>`;
 }
-const head = (title, extra = '') => `<header class="head"><img class="logo" src="${LOGO}" alt="${UV ? 'UniVoice' : 'Black Knight Team'} logotipi"><div class="grow"><div class="team">${UV ? '<span class="wu">Uni</span><span class="wv">Voice</span>' : 'Black Knight Team'}</div><div class="uni">Millat Umidi University</div></div>${extra}${meButton()}</header>
+const logoTag = (alt) => `<span class="logowrap"><img class="logo" src="${LOGO}" alt="${alt}"></span>`;
+const head = (title, extra = '') => `<header class="head">${logoTag((UV ? 'UniVoice' : 'Black Knight Team') + ' logotipi')}<div class="grow"><div class="team">${UV ? '<span class="wu">Uni</span><span class="wv">Voice</span>' : 'Black Knight Team'}</div><div class="uni">Millat Umidi University</div></div>${extra}${meButton()}</header>
   <div class="pagetitle"><h1>${title}</h1><div class="rule" aria-hidden="true"><i></i></div></div>`;
 
 // ---------- data
@@ -767,7 +781,8 @@ function viewDavra() {
   else list = S.problems.map(davraCard).join('');
   const tabs = [['hot', 'Siz uchun'], ['following', 'Kuzatayotganlarim'], ['new', 'Millat Umidi']];
   const me = S.me || {};
-  return `<header class="head"><img class="logo" src="${LOGO}" alt="UniVoice logotipi"><div class="grow"><div class="team"><span class="wu">Uni</span><span class="wv">Voice</span></div><div class="uni">Millat Umidi University</div></div>${meButton()}</header>` + offlineNote() + `
+  return `<header class="head">${logoTag('UniVoice logotipi')}<div class="grow"><div class="team"><span class="wu">Uni</span><span class="wv">Voice</span></div><div class="uni">Millat Umidi University</div></div>${meButton()}</header>` + offlineNote() + `
+  ${countdownCard()}
   <div class="xtabs" role="tablist" aria-label="Lenta">${tabs.map(([k, l]) => `<button role="tab" data-ptab="${k}" aria-selected="${S.ptab === k}">${l}</button>`).join('')}</div>
   <button class="xcompose" data-act="new">${avatar({ name: me.name, photo_url: me.photo_url })}<span>Nima gap${me.name ? ', ' + esc(firstName(me.name)) : ''}?</span><span class="xcp">Post</span></button>
   ${S.tag ? `<div class="usort"><button class="on" data-untag aria-label="#${esc(S.tag)} filtrini olib tashlash">#${esc(S.tag)} ✕</button></div>` : ''}
@@ -2051,9 +2066,95 @@ function jobSheet(id) {
   });
 }
 
+// ---------- Kalendar + qish mavzusi
+S.cal = null;
+const WINTER = UV && Date.now() >= Date.parse('2026-12-01') && Date.now() < Date.parse('2027-01-16');
+const todayStr = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date());
+const dayDiff = (d) => Math.round((Date.parse(d) - Date.parse(todayStr())) / 864e5);
+const CAL_KIND = { dam: ['Dam olish', 'cal-dam'], muhim: ['Muhim kun', 'cal-muhim'], univer: ['Univer', 'cal-uni'] };
+async function loadCalendar() { try { S.cal = (await api(`/api/calendar?uid=${encodeURIComponent(uid)}`)).days || []; } catch (e) { if (!S.cal) S.cal = []; } }
+function nextHoliday() {
+  const L = (S.cal || []).filter((d) => d.kind !== 'univer' && dayDiff(d.day) >= 0);
+  const near = L.find((d) => dayDiff(d.day) <= 45);
+  return near || L.find((d) => /Yangi yil/i.test(d.title)) || null;
+}
+function countdownCard() {
+  const h = nextHoliday(); if (!h) return '';
+  const n = dayDiff(h.day);
+  const ico = /Yangi yil/i.test(h.title) ? '🎄' : /Navro/i.test(h.title) ? '🌷' : /hayit/i.test(h.title) ? '🌙' : h.kind === 'dam' ? '🎉' : '📌';
+  return `<button class="cdown" data-tab="kalendar"><span class="ci" aria-hidden="true">${ico}</span><span class="ct"><span class="cl">${n === 0 ? 'Bugun' : n === 1 ? 'Ertaga' : 'Keyingi bayram'}${h.approx ? ' · taxminiy' : ''}</span><b>${esc(h.title)}</b></span>${n > 1 ? `<span class="cn"><b>${n}</b>kun</span>` : '<span class="cn"><b>🎊</b></span>'}</button>`;
+}
+function viewKalendar() {
+  const L = S.cal;
+  const snow = WINTER ? `<button class="glass box snowrow" data-act="snow"><span>❄️ Qor effekti</span><b>${snowOn() ? 'Yoqilgan' : 'O‘chirilgan'}</b></button>` : '';
+  let body;
+  if (L === null) body = '<div class="skeleton"></div>';
+  else if (!L.length) body = '<div class="glass empty"><b>Hozircha sana yo‘q</b></div>';
+  else {
+    let month = '';
+    body = L.map((d) => {
+      const dt = new Date(d.day + 'T00:00:00'); const mo = MONTHS[dt.getMonth()] + ' ' + dt.getFullYear();
+      const head_ = mo !== month ? `<div class="calmonth">${mo.charAt(0).toUpperCase() + mo.slice(1)}</div>` : ''; month = mo;
+      const n = dayDiff(d.day); const k = CAL_KIND[d.kind] || CAL_KIND.muhim;
+      return head_ + `<button class="calrow ${k[1]}" ${isAdmin ? `data-caledit="${d.id}"` : 'tabindex="-1"'}>
+        <span class="cdate"><b>${dt.getDate()}</b><span>${['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan'][dt.getDay()]}</span></span>
+        <span class="cbody"><b>${esc(d.title)}</b><span class="small">${k[0]}${d.university ? ' · ' + esc(d.university) : ''}${d.approx ? ' · taxminiy sana' : ''}</span></span>
+        <span class="cleft">${n === 0 ? 'Bugun' : n === 1 ? 'Ertaga' : n > 1 ? n + ' kun' : ''}</span></button>`;
+    }).join('');
+  }
+  return head('Kalendar') + offlineNote() + snow + `<div class="small" style="padding:0 4px">🔔 Dam olish kunidan bir kun oldin kechqurun bot eslatadi.</div>`
+    + (isAdmin ? '<button class="primary" data-act="caladd">+ Sana qo‘shish</button>' : '') + `<div class="callist">${body}</div>`;
+}
+function calSheet(d) {
+  d = d || { day: todayStr(), title: '', kind: 'univer', university: (S.me && S.me.university) || MU, approx: false };
+  openSheet(sheetTop(d.id ? 'Sanani tahrirlash' : 'Sana qo‘shish') + `<form id="cf" style="display:flex;flex-direction:column;gap:12px" novalidate>
+    <label class="field">Sana<input id="cf-day" type="date" value="${esc(d.day)}" required></label>
+    <label class="field">Nomi<input id="cf-title" maxlength="80" value="${esc(d.title)}" placeholder="Masalan: Qishki sessiya boshlanadi"></label>
+    <label class="field">Turi<select id="cf-kind">${Object.entries(CAL_KIND).map(([k, v]) => `<option value="${k}" ${k === d.kind ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></label>
+    <label class="field" id="cf-uniw">Universitet<select id="cf-uni">${UNIS.map((u) => `<option ${u === (d.university || MU) ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
+    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="cf-approx" ${d.approx ? 'checked' : ''}> Taxminiy sana (rasmiy e’lon kutilmoqda)</label>
+    <div class="err" id="cf-err" role="alert"></div>
+    <button class="primary" type="submit">Saqlash</button>
+    ${d.id ? '<button type="button" class="btn ghost" id="cf-del" style="color:#ff8fa8">O‘chirish</button>' : ''}</form>`, (el) => {
+    const kind = $('#cf-kind', el), uw = $('#cf-uniw', el);
+    const sync = () => { uw.hidden = kind.value !== 'univer'; }; kind.addEventListener('change', sync); sync();
+    const save = async (extra) => {
+      try { await api('/api/admin/calendar', { method: 'POST', body: Object.assign({ id: d.id, day: $('#cf-day', el).value, title: $('#cf-title', el).value.trim(), kind: kind.value, university: $('#cf-uni', el).value, approx: $('#cf-approx', el).checked }, extra || {}) });
+        closeSheet(); toast('Saqlandi'); await loadCalendar(); render(); }
+      catch (x) { $('#cf-err', el).textContent = x.message; }
+    };
+    $('#cf', el).addEventListener('submit', (e) => { e.preventDefault(); save(); });
+    const del = $('#cf-del', el); if (del) del.addEventListener('click', () => save({ delete: true }));
+  });
+}
+// snowfall: light canvas, paused when hidden; off with reduced motion or the user's switch
+const snowOn = () => WINTER && store.get('uv_snow') !== 'off' && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+let snowRAF = 0;
+function setSnow() {
+  document.body.classList.toggle('winter', WINTER);
+  let cv = document.getElementById('snowfx');
+  if (!snowOn()) { if (cv) cv.remove(); cancelAnimationFrame(snowRAF); return; }
+  if (cv) return;
+  cv = document.createElement('canvas'); cv.id = 'snowfx'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv);
+  const ctx = cv.getContext('2d'); const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const size = () => { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; }; size(); addEventListener('resize', size);
+  const F = Array.from({ length: Math.round(Math.min(70, innerWidth / 8)) }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.8 + 0.7, s: Math.random() * 0.35 + 0.15, w: Math.random() * 6.3 }));
+  const tick = () => {
+    if (!document.getElementById('snowfx')) return;
+    if (!document.hidden) {
+      ctx.clearRect(0, 0, cv.width, cv.height); ctx.fillStyle = 'rgba(255,255,255,.8)';
+      for (const f of F) { f.y += f.s / innerHeight * 3; f.w += 0.01; f.x += Math.sin(f.w) * 0.0004; if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+        ctx.beginPath(); ctx.arc(f.x * cv.width, f.y * cv.height, f.r * dpr, 0, 6.283); ctx.fill(); }
+    }
+    snowRAF = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
 function viewKoproq() {
   const light = document.documentElement.getAttribute('data-theme') === 'light';
   const rows = [
+    ['kalendar', '📅', 'Kalendar', 'Bayramlar, dam olish kunlari, sessiya'],
     ['karyera', '💼', 'Karyera', 'MUU Career vakansiyalari · mos ish haqida xabar'],
     ['klublar', '🏛', 'Klublar', 'Shaxmat, kitobxonlar va boshqa klublar · +5 ball'],
     ['volontyor', '🤝', 'Volontyorlik', S.me && S.service && S.service.hours ? `${S.service.hours} soat · ${S.service.level}` : 'Vazifalar, soatlar, sertifikat'],
@@ -2135,7 +2236,7 @@ function render() {
   const nav = $('nav'); if (nav) nav.hidden = !!S.gate;
   if (S.gate) { app.innerHTML = viewGate(); mountGate(); return; }
   const y = window.scrollY;
-  app.innerHTML = S.tab === 'ovoz' ? viewOvoz() : S.tab === 'odamlar' ? viewOdamlar() : S.tab === 'tadbirlar' ? viewTadbirlar() : S.tab === 'market' ? viewMarket() : S.tab === 'jamoa' ? viewJamoa() : S.tab === 'bolim' ? viewBolim() : S.tab === 'koproq' ? viewKoproq() : S.tab === 'karyera' ? viewKaryera() : S.tab === 'klublar' ? viewKlublar() : S.tab === 'volontyor' ? viewVolontyor() : viewProfil();
+  app.innerHTML = S.tab === 'ovoz' ? viewOvoz() : S.tab === 'odamlar' ? viewOdamlar() : S.tab === 'tadbirlar' ? viewTadbirlar() : S.tab === 'market' ? viewMarket() : S.tab === 'jamoa' ? viewJamoa() : S.tab === 'bolim' ? viewBolim() : S.tab === 'koproq' ? viewKoproq() : S.tab === 'karyera' ? viewKaryera() : S.tab === 'kalendar' ? viewKalendar() : S.tab === 'klublar' ? viewKlublar() : S.tab === 'volontyor' ? viewVolontyor() : viewProfil();
   window.scrollTo(0, y);
   const navTab = ['market', 'jamoa', 'bolim', 'koproq', 'klublar', 'volontyor'].includes(S.tab) ? 'koproq' : S.tab;
   document.querySelectorAll('nav button').forEach((b) => b.toggleAttribute('aria-current', false) || (b.dataset.tab === navTab && b.setAttribute('aria-current', 'page')));
@@ -2666,6 +2767,9 @@ document.addEventListener('click', async (e) => {
     render(); return;
   }
   if (d.jf !== undefined) { S.jf = d.jf; render(); return; }
+  if (d.act === 'snow') { store.set('uv_snow', snowOn() ? 'off' : 'on'); setSnow(); render(); return; }
+  if (d.act === 'caladd') return calSheet();
+  if (d.caledit) return calSheet((S.cal || []).find((x) => x.id == d.caledit));
   if (d.job) return jobSheet(d.job);
   if (d.glink) {
     if (TG && TG.openTelegramLink && d.glink.startsWith('https://t.me/')) TG.openTelegramLink(d.glink); else window.open(d.glink, '_blank');
@@ -2734,6 +2838,7 @@ async function refresh() {
   else if (S.tab === 'bolim') await Promise.all([loadHead(), loadMe()]);
   else if (S.tab === 'koproq') await loadMe();
   else if (S.tab === 'karyera') await loadJobs();
+  else if (S.tab === 'kalendar') await loadCalendar();
   else if (S.tab === 'klublar') await Promise.all([loadClubs(), checkAdmin()]);
   else if (S.tab === 'volontyor') await Promise.all([loadVol(), loadMe(), loadClubs(), checkAdmin()]);
   else await Promise.all([loadMe(), loadMatches(), loadRequests(), loadContacts()]);
@@ -2748,7 +2853,8 @@ function startApp() {
 }
 const boot = async () => {
   render();
-  await Promise.all([checkAdmin(), loadMe(), loadStats(), loadProblems()]);
+  await Promise.all([checkAdmin(), loadMe(), loadStats(), loadProblems(), UV ? loadCalendar() : null]);
+  if (UV) setSnow();
   render();
   let guestMode = false; try { guestMode = sessionStorage.getItem('uv_guest') === '1'; } catch (e) {}
   if (UV && !S.offline && !guestMode && needsUni(S.me)) await uniGate();
@@ -2766,6 +2872,7 @@ const boot = async () => {
     if (c && !c.joined && sp) { try { await api(`/api/clubs/${c.id}/join`, { method: 'POST', body: { uid } }); toast(`${c.name} klubiga qo‘shildingiz`); await loadClubs(); render(); } catch (e) {} }
     clubSheet(clubLinkId);
   }
+  else if (want === 'kalendar') { S.tab = 'kalendar'; render(); }
   else if (want === 'post') { S.tab = 'ovoz'; render(); if (needProfile(() => newProblemSheet())) newProblemSheet(); }
   else if (want === 'klublar') { S.tab = 'klublar'; await loadClubs(); render(); }
   else if (want === 'volontyor') { S.tab = 'volontyor'; await Promise.all([loadVol(), loadClubs()]); render(); }
@@ -2773,7 +2880,7 @@ const boot = async () => {
   else if (want === 'bolim' && S.head) { S.tab = 'bolim'; await loadHead(); render(); }
   else if (want === 'jamoa') { S.tab = 'jamoa'; await loadTeamData(); render(); }
   else if ((want === 'profil' || sp === 'profil') && !S.offline) { store.set('bk_welcome', '1'); profileSheet(false); }
-  if (!S.offline && !sp.startsWith('job_') && !clubLinkId && !jobLink && want !== 'profil' && want !== 'post' && sp !== 'profil') {
+  if (!S.offline && !sp.startsWith('job_') && !clubLinkId && !jobLink && want !== 'profil' && want !== 'post' && want !== 'kalendar' && sp !== 'profil') {
     const next = () => { if (!store.get('bk_welcome') && profileEmpty(S.me)) welcomeSheet(); else if (!S.me) profileSheet(true); };
     if (!store.get('bk_onb')) onboardSheet(next); else next();
   }

@@ -2132,6 +2132,25 @@ async function route(req) {
     return json({ volunteers: r.rows.map((v) => ({ ...v, level: vlevel(v.hours).level })) });
   }
 
+  // ---- kalendar: national holidays (for everyone) + university dates (sessiya, ta'til) for that university only
+  if (p === '/api/calendar' && m === 'GET') {
+    const uni = validUid(uid) ? ((await q('SELECT university FROM users WHERE id=$1', [uid])).rows[0] || {}).university : null;
+    const r = await q(`SELECT id, to_char(day,'YYYY-MM-DD') day, title, kind, university, approx FROM calendar_days
+      WHERE day >= (now() AT TIME ZONE '${TZ}')::date - 1 AND day < (now() AT TIME ZONE '${TZ}')::date + 400
+        AND (university IS NULL OR university=$1 OR $2) ORDER BY day, id`, [uni || '', !!admin]);
+    return json({ days: r.rows, university: uni || null });
+  }
+  if (p === '/api/admin/calendar' && m === 'POST') {
+    if (!admin) return bad('forbidden', 403);
+    if (body.delete && Number.isInteger(body.id)) { await q('DELETE FROM calendar_days WHERE id=$1 RETURNING 1 x', [body.id]); return json({ ok: true }); }
+    const day = str(body.day, 10), title = str(body.title, 80), kind = ['dam', 'muhim', 'univer'].includes(body.kind) ? body.kind : 'dam';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || isNaN(Date.parse(day))) return bad('Sanani tanlang');
+    if (title.length < 3) return bad('Nomini yozing');
+    const uni = kind === 'univer' ? str(body.university, 80) || null : null;
+    if (Number.isInteger(body.id)) await q('UPDATE calendar_days SET day=$2, title=$3, kind=$4, university=$5, approx=$6 WHERE id=$1 RETURNING 1 x', [body.id, day, title, kind, uni, !!body.approx]);
+    else await q('INSERT INTO calendar_days (day, title, kind, university, approx, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING 1 x', [day, title, kind, uni, !!body.approx, uid || 'admin']);
+    return json({ ok: true });
+  }
   // ---- karyera
   if (p === '/api/jobs' && m === 'GET') {
     if (!(await q('SELECT 1 x FROM jobs LIMIT 1')).rowCount) await careerSync(true).catch(() => {});
@@ -2762,6 +2781,32 @@ const jobKb = (id) => {
   row.push([{ text: '📢 Kanalda ko‘rish', url: `https://t.me/${JOB_CHANNEL}/${id}` }]);
   return { inline_keyboard: row };
 };
+// Evening before a day off (19:00–21:30 Tashkent): a short note from the bot to everyone using the new bot.
+// Each person gets it once per date (reminders kind 'holi_<date>'); resumes on the next trigger run.
+async function holidayJob() {
+  const now = new Date();
+  const hm = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(now);
+  if (hm < '19:00' || hm > '21:30') return { skipped: 'time' };
+  const t = (await q(`SELECT to_char(day,'YYYY-MM-DD') day, title, approx, university FROM calendar_days
+    WHERE day = (now() AT TIME ZONE '${TZ}')::date + 1 AND kind='dam' AND NOT approx ORDER BY university NULLS FIRST LIMIT 1`)).rows[0];
+  if (!t) return { skipped: 'none' };
+  const kind = 'holi_' + t.day;
+  const rows = (await q(`SELECT DISTINCT u.id user_id FROM users u LEFT JOIN bot_starts b ON b.user_id=u.id
+    WHERE u.id LIKE 'tg%' AND NOT coalesce(u.blocked,false) AND (u.last_seen > '2026-12-01' OR b.last_at > '2026-12-01')
+      AND ($2::text IS NULL OR u.university=$2)
+      AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=u.id AND r.kind=$1) LIMIT 400`, [kind, t.university])).rows;
+  const text = `🎉 <b>Ertaga dam olish kuni!</b>\n\n${esc(t.title)} muborak bo‘lsin. Yaxshi dam oling 🙂\n\n📅 Keyingi bayramlar — ilovadagi Kalendarda.`;
+  const kb = WEBAPP_URL ? { inline_keyboard: [[{ text: '📅 Kalendarni ochish', web_app: { url: WEBAPP_URL.replace(/[?#].*$/, '') + '?open=kalendar' } }]] } : undefined;
+  const t0 = Date.now(); let sent = 0, failed = 0;
+  for (const r of rows) {
+    if (Date.now() - t0 > 35000) break;
+    const x = await tg('sendMessage', { chat_id: r.user_id.slice(2), text, parse_mode: 'HTML', reply_markup: kb }).catch(() => null);
+    const ok = !!(x && x.ok); ok ? sent++ : failed++;
+    await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, kind, ok]).catch(() => {});
+    await new Promise((z) => setTimeout(z, 50));
+  }
+  return { day: t.day, sent, failed, left: Math.max(0, rows.length - sent - failed) };
+}
 async function careerSync(force) {
   const res = { fetched: 0, sent: 0, failed: 0 };
   const last = (await q("SELECT value FROM settings WHERE key='career_at'")).rows[0];
@@ -2944,7 +2989,7 @@ export default {
         return await announceEvent(+id, new URL(req.url).searchParams.get('to') || '');
       }
       if (path === '/tg/campaign-queue') return await campaignQueue();
-      if (path === '/tg/career') return json(await careerSync(false));
+      if (path === '/tg/career') { const c = await careerSync(false).catch((e) => ({ error: String(e) })); const h = await holidayJob().catch((e) => ({ error: String(e) })); return json({ career: c, holiday: h }); }
       if (path.startsWith('/tg/campaign/')) {
         const [, , , key, kind] = path.split('/');
         if (!ADMIN_KEY || key !== ADMIN_KEY) return bad('forbidden', 403);
