@@ -2132,6 +2132,68 @@ async function route(req) {
     return json({ volunteers: r.rows.map((v) => ({ ...v, level: vlevel(v.hours).level })) });
   }
 
+  // ---- dars jadvali: one timetable per (university, group), typed in by students, shared by the whole group
+  if (p === '/api/schedule' && m === 'GET') {
+    if (!validUid(uid)) return json({ schedule: null });
+    const me = (await q('SELECT university, grp FROM users WHERE id=$1', [uid])).rows[0] || {};
+    const sub = (await q('SELECT schedule_id, morning FROM schedule_subs WHERE user_id=$1', [uid])).rows[0];
+    if (!sub) {
+      const sugg = me.grp && me.university ? (await q('SELECT id, grp, (SELECT count(*) FROM schedule_subs s WHERE s.schedule_id=sc.id)::int members FROM schedules sc WHERE university=$1 AND grp=$2', [me.university, me.grp])).rows[0] : null;
+      return json({ schedule: null, grp: me.grp || '', university: me.university || '', suggestion: sugg || null });
+    }
+    const sc = (await q(`SELECT sc.id, sc.grp, sc.university, sc.updated_at, (SELECT name FROM users WHERE id=sc.updated_by) updated_by,
+      (SELECT count(*) FROM schedule_subs s WHERE s.schedule_id=sc.id)::int members FROM schedules sc WHERE sc.id=$1`, [sub.schedule_id])).rows[0];
+    const items = (await q('SELECT id, dow, starts, ends, subject, room, teacher FROM schedule_items WHERE schedule_id=$1 ORDER BY dow, starts, id', [sub.schedule_id])).rows;
+    return json({ schedule: { ...sc, items, morning: sub.morning } });
+  }
+  if (p === '/api/schedule/join' && m === 'POST') {
+    if (!validUid(body.uid) || !(await userExists(body.uid))) return bad('Avval profilni to‘ldiring', 401);
+    const grp = str(body.grp, 30).toUpperCase().replace(/\s+/g, '').replace(/[^\p{L}\p{N}\-_/.]/gu, '');
+    if (grp.length < 2) return bad('Guruh nomini yozing, masalan BA-103');
+    const uni = ((await q('SELECT university FROM users WHERE id=$1', [body.uid])).rows[0] || {}).university;
+    if (!uni) return bad('Avval profilda universitetingizni tanlang');
+    const sc = (await q(`INSERT INTO schedules (university, grp, updated_by) VALUES ($1,$2,$3) ON CONFLICT (university, grp) DO UPDATE SET grp=EXCLUDED.grp RETURNING id`, [uni, grp, body.uid])).rows[0];
+    await q('INSERT INTO schedule_subs (user_id, schedule_id) VALUES ($1,$2) ON CONFLICT (user_id) DO UPDATE SET schedule_id=$2, joined_at=now() RETURNING 1 x', [body.uid, sc.id]);
+    await q('UPDATE users SET grp=$2 WHERE id=$1 RETURNING 1 x', [body.uid, grp]);
+    return json({ ok: true, id: sc.id });
+  }
+  if (p === '/api/schedule/leave' && m === 'POST') {
+    if (!validUid(body.uid)) return bad('bad request');
+    await q('DELETE FROM schedule_subs WHERE user_id=$1 RETURNING 1 x', [body.uid]);
+    return json({ ok: true });
+  }
+  if (p === '/api/schedule/morning' && m === 'POST') {
+    if (!validUid(body.uid)) return bad('bad request');
+    await q('UPDATE schedule_subs SET morning=$2 WHERE user_id=$1 RETURNING 1 x', [body.uid, !!body.on]);
+    return json({ ok: true, morning: !!body.on });
+  }
+  if (p === '/api/schedule/item' && m === 'POST') {
+    if (!validUid(body.uid) || !(await userExists(body.uid))) return bad('Avval profilni to‘ldiring', 401);
+    if (await isBlocked(body.uid)) return bad('Qoidabuzarlik sababli tahrirlash cheklangan', 403);
+    const sub = (await q('SELECT schedule_id FROM schedule_subs WHERE user_id=$1', [body.uid])).rows[0];
+    if (!sub) return bad('Avval guruhingiz jadvaliga ulaning', 403);
+    const sid = sub.schedule_id;
+    const recent = (await q("SELECT count(*)::int n FROM reminders WHERE user_id=$1 AND kind LIKE 'schedit:%' AND sent_at > now() - interval '1 hour'", [body.uid])).rows[0].n;
+    if (recent > 60 && !admin) return bad('Juda ko‘p o‘zgartirish — biroz kuting', 429);
+    if (body.delete && Number.isInteger(body.id)) {
+      await q('DELETE FROM schedule_items WHERE id=$1 AND schedule_id=$2 RETURNING 1 x', [body.id, sid]);
+    } else {
+      const dow = +body.dow, starts = str(body.starts, 5), ends = str(body.ends, 5), subject = str(body.subject, 60);
+      if (!(dow >= 1 && dow <= 6)) return bad('Kunni tanlang');
+      if (!/^\d{2}:\d{2}$/.test(starts)) return bad('Boshlanish vaqtini kiriting');
+      if (ends && !/^\d{2}:\d{2}$/.test(ends)) return bad('Tugash vaqti noto‘g‘ri');
+      if (subject.length < 2) return bad('Fan nomini yozing');
+      const vals = [dow, starts, ends || null, subject, str(body.room, 20) || null, str(body.teacher, 60) || null];
+      if (Number.isInteger(body.id)) await q('UPDATE schedule_items SET dow=$3, starts=$4, ends=$5, subject=$6, room=$7, teacher=$8 WHERE id=$1 AND schedule_id=$2 RETURNING 1 x', [body.id, sid, ...vals]);
+      else {
+        if ((await q('SELECT count(*)::int n FROM schedule_items WHERE schedule_id=$1', [sid])).rows[0].n >= 60) return bad('Jadvalda 60 tadan ko‘p dars bo‘lmaydi');
+        await q('INSERT INTO schedule_items (schedule_id, dow, starts, ends, subject, room, teacher) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING 1 x', [sid, ...vals]);
+      }
+    }
+    await q('UPDATE schedules SET updated_at=now(), updated_by=$2 WHERE id=$1 RETURNING 1 x', [sid, body.uid]);
+    await q("INSERT INTO reminders (user_id, kind, ok) VALUES ($1, 'schedit:' || extract(epoch from clock_timestamp())::text, true) RETURNING 1 x", [body.uid]).catch(() => {});
+    return json({ ok: true });
+  }
   // ---- kalendar: national holidays (for everyone) + university dates (sessiya, ta'til) for that university only
   if (p === '/api/calendar' && m === 'GET') {
     const uni = validUid(uid) ? ((await q('SELECT university FROM users WHERE id=$1', [uid])).rows[0] || {}).university : null;
@@ -2781,6 +2843,51 @@ const jobKb = (id) => {
   row.push([{ text: '📢 Kanalda ko‘rish', url: `https://t.me/${JOB_CHANNEL}/${id}` }]);
   return { inline_keyboard: row };
 };
+// Timetable jobs (run from the 15-minute career trigger):
+// 1) a group's timetable changed and nobody touched it for 10 min → one note to the rest of the group
+// 2) 07:15–08:00 Tashkent, Mon–Sat, not a day off → "today's classes" to members who keep it on
+const UZ_DAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
+async function scheduleJob() {
+  const out = { changed: 0, morning: 0 };
+  const t0 = Date.now();
+  const kbOpen = WEBAPP_URL ? { inline_keyboard: [[{ text: '📚 Jadvalni ochish', web_app: { url: WEBAPP_URL.replace(/[?#].*$/, '') + '?open=kalendar' } }]] } : undefined;
+  const changed = (await q(`SELECT sc.id, sc.grp, sc.updated_by, (SELECT name FROM users WHERE id=sc.updated_by) who FROM schedules sc
+    WHERE (sc.notified_at IS NULL OR sc.updated_at > sc.notified_at) AND sc.updated_at < now() - interval '10 minutes'
+      AND sc.updated_at > now() - interval '2 days' AND sc.created_at < sc.updated_at - interval '1 minute' LIMIT 5`)).rows;
+  for (const sc of changed) {
+    await q('UPDATE schedules SET notified_at=now() WHERE id=$1 RETURNING 1 x', [sc.id]);
+    const mem = (await q('SELECT user_id FROM schedule_subs WHERE schedule_id=$1 AND user_id<>$2', [sc.id, sc.updated_by || ''])).rows;
+    // The very first fill of a timetable is not news; only edits after other people joined are.
+    if (!mem.length) continue;
+    for (const r of mem) {
+      if (Date.now() - t0 > 25000) break;
+      await tg('sendMessage', { chat_id: r.user_id.slice(2), text: `📌 <b>${esc(sc.grp)}</b> dars jadvali yangilandi${sc.who ? ' — ' + esc(firstName(sc.who)) : ''}.\n\nO‘zgarishni ilovada ko‘ring.`, parse_mode: 'HTML', reply_markup: kbOpen }).catch(() => {});
+      out.changed++; await new Promise((z) => setTimeout(z, 50));
+    }
+  }
+  const now = new Date();
+  const hm = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(now);
+  const dowName = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(now);
+  const dow = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[dowName];
+  if (!dow || hm < '07:15' || hm > '08:00') return out;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now);
+  if ((await q("SELECT 1 x FROM calendar_days WHERE day=$1::date AND kind='dam' AND university IS NULL", [today])).rowCount) return out;
+  const kind = 'sch_' + today;
+  const rows = (await q(`SELECT s.user_id, s.schedule_id FROM schedule_subs s WHERE s.morning
+    AND EXISTS (SELECT 1 FROM schedule_items i WHERE i.schedule_id=s.schedule_id AND i.dow=$1)
+    AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=s.user_id AND r.kind=$2) LIMIT 300`, [dow, kind])).rows;
+  const cache = new Map();
+  for (const r of rows) {
+    if (Date.now() - t0 > 38000) break;
+    if (!cache.has(r.schedule_id)) cache.set(r.schedule_id, (await q('SELECT starts, ends, subject, room FROM schedule_items WHERE schedule_id=$1 AND dow=$2 ORDER BY starts', [r.schedule_id, dow])).rows);
+    const it = cache.get(r.schedule_id);
+    const text = `☀️ <b>Bugun, ${UZ_DAYS[dow].toLowerCase()} — ${it.length} ta dars</b>\n\n` + it.map((x) => `🕘 ${x.starts}${x.ends ? '–' + x.ends : ''} · <b>${esc(x.subject)}</b>${x.room ? ' · ' + esc(x.room) : ''}`).join('\n') + '\n\n<i>Talabalar kiritgan jadval. Xato bo‘lsa — ilovada tuzating.</i>';
+    const x = await tg('sendMessage', { chat_id: r.user_id.slice(2), text, parse_mode: 'HTML', reply_markup: kbOpen, disable_notification: false }).catch(() => null);
+    await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, kind, !!(x && x.ok)]).catch(() => {});
+    out.morning++; await new Promise((z) => setTimeout(z, 50));
+  }
+  return out;
+}
 // Evening before a day off (19:00–21:30 Tashkent): a short note from the bot to everyone using the new bot.
 // Each person gets it once per date (reminders kind 'holi_<date>'); resumes on the next trigger run.
 async function holidayJob() {
@@ -2989,7 +3096,7 @@ export default {
         return await announceEvent(+id, new URL(req.url).searchParams.get('to') || '');
       }
       if (path === '/tg/campaign-queue') return await campaignQueue();
-      if (path === '/tg/career') { const c = await careerSync(false).catch((e) => ({ error: String(e) })); const h = await holidayJob().catch((e) => ({ error: String(e) })); return json({ career: c, holiday: h }); }
+      if (path === '/tg/career') { const c = await careerSync(false).catch((e) => ({ error: String(e) })); const h = await holidayJob().catch((e) => ({ error: String(e) })); const sj = await scheduleJob().catch((e) => ({ error: String(e) })); return json({ career: c, holiday: h, schedule: sj }); }
       if (path.startsWith('/tg/campaign/')) {
         const [, , , key, kind] = path.split('/');
         if (!ADMIN_KEY || key !== ADMIN_KEY) return bad('forbidden', 403);
