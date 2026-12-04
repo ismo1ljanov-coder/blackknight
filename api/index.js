@@ -2135,7 +2135,7 @@ async function route(req) {
   // ---- kalendar: national holidays (for everyone) + university dates (sessiya, ta'til) for that university only
   if (p === '/api/calendar' && m === 'GET') {
     const uni = validUid(uid) ? ((await q('SELECT university FROM users WHERE id=$1', [uid])).rows[0] || {}).university : null;
-    const r = await q(`SELECT id, to_char(day,'YYYY-MM-DD') day, title, kind, university, approx FROM calendar_days
+    const r = await q(`SELECT id, to_char(day,'YYYY-MM-DD') AS day, title, kind, university, approx FROM calendar_days
       WHERE day >= (now() AT TIME ZONE '${TZ}')::date - 1 AND day < (now() AT TIME ZONE '${TZ}')::date + 400
         AND (university IS NULL OR university=$1 OR $2) ORDER BY day, id`, [uni || '', !!admin]);
     return json({ days: r.rows, university: uni || null });
@@ -2787,7 +2787,7 @@ async function holidayJob() {
   const now = new Date();
   const hm = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(now);
   if (hm < '19:00' || hm > '21:30') return { skipped: 'time' };
-  const t = (await q(`SELECT to_char(day,'YYYY-MM-DD') day, title, approx, university FROM calendar_days
+  const t = (await q(`SELECT to_char(day,'YYYY-MM-DD') AS day, title, approx, university FROM calendar_days
     WHERE day = (now() AT TIME ZONE '${TZ}')::date + 1 AND kind='dam' AND NOT approx ORDER BY university NULLS FIRST LIMIT 1`)).rows[0];
   if (!t) return { skipped: 'none' };
   const kind = 'holi_' + t.day;
