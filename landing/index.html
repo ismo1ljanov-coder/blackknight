@@ -454,7 +454,10 @@ nav button.create svg{width:26px;height:26px}
 .gopt[aria-pressed="true"]{border-color:#3fe3f2;background:rgba(63,227,242,.12)}
 .gnav{display:flex;gap:10px;margin-top:auto;padding-top:8px}.gnav .primary{flex:1}
 .logowrap{position:relative;display:inline-flex;flex:none}
-body.winter .logowrap::after{content:'';position:absolute;left:12%;right:12%;top:-3px;height:9px;border-radius:9px 9px 4px 4px;background:#f2f6ff;box-shadow:0 2px 0 #c9d7ff;pointer-events:none}
+body.winter .logowrap::after{content:'';position:absolute;right:-5px;top:-4px;width:18px;height:18px;pointer-events:none;filter:drop-shadow(0 0 4px rgba(143,240,248,.9));animation:flk 6s linear infinite;
+background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23eaf8ff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M12 2l-2.5 2.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5'/%3E%3C/svg%3E")}
+@keyframes flk{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){body.winter .logowrap::after{animation:none}}
 body.winter nav::before{content:'';position:absolute;left:10px;right:10px;top:-6px;height:11px;background:#eef3ff;border-radius:10px 10px 4px 4px;pointer-events:none;clip-path:polygon(0 60%,5% 30%,12% 55%,20% 20%,28% 50%,36% 25%,45% 55%,54% 15%,62% 50%,70% 25%,78% 55%,86% 20%,93% 50%,100% 35%,100% 100%,0 100%)}
 #snowfx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:25}
 .cdown{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:16px;border:1px solid rgba(143,240,248,.3);background:linear-gradient(135deg,rgba(63,227,242,.14),rgba(154,107,255,.14));color:var(--fg);text-align:left;cursor:pointer;font:inherit}
@@ -529,7 +532,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-04.2';
+const BUILD = '2026-12-04.3';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
