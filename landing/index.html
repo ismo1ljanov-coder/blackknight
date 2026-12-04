@@ -465,6 +465,14 @@ body.winter nav::before{content:'';position:absolute;left:10px;right:10px;top:-6
 .cdown .cn{display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--muted)}.cdown .cn b{font-size:24px;color:#fff;line-height:1}
 .snowrow{display:flex;justify-content:space-between;align-items:center;width:100%;color:var(--fg);font:600 15px var(--font);cursor:pointer}.snowrow b{color:#3fe3f2}
 .callist{display:flex;flex-direction:column;gap:8px}.calmonth{font-size:13px;font-weight:800;color:var(--muted);margin:10px 4px 0;text-transform:capitalize}
+.schbox{display:flex;flex-direction:column;gap:10px}.schhead{display:flex;justify-content:space-between;align-items:center}
+.schtoday{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;background:linear-gradient(135deg,rgba(63,227,242,.1),rgba(154,107,255,.1))}
+.schdays{display:flex;gap:6px;overflow-x:auto}.schdays button{flex:1;min-width:44px;padding:8px 0;border-radius:12px;border:1px solid var(--line);background:var(--glass);color:var(--muted);font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.schdays button i{font-style:normal;font-size:10px;opacity:.7;min-height:12px}.schdays button.td{color:var(--fg)}.schdays button.on{background:linear-gradient(135deg,#3fe3f2,#9a6bff);color:#0b0b14;border-color:transparent;font-weight:600}
+.schlist{display:flex;flex-direction:column;gap:6px}.schrow{display:flex;align-items:center;gap:12px;width:100%;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(var(--wh),.04);color:var(--fg);text-align:left;font:inherit}
+.schrow.now{border-color:rgba(63,227,242,.6);box-shadow:0 0 0 1px rgba(63,227,242,.25)}.schrow .st{display:flex;flex-direction:column;align-items:center;width:44px;flex:none;font-size:14px}.schrow .st span{font-size:11px;color:var(--muted)}
+.schrow .sb{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.schrow .sn{font-size:11px;color:#3fe3f2;font-weight:600}
+.schjoin input{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(var(--wh),.05);color:var(--fg);font:inherit}
 .calrow{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--glass);color:var(--fg);text-align:left;font:inherit}
 .calrow .cdate{display:flex;flex-direction:column;align-items:center;width:46px;flex:none;border-radius:10px;padding:4px 0;background:rgba(var(--wh),.06)}.calrow .cdate b{font-size:20px;line-height:1.1}.calrow .cdate span{font-size:10px;color:var(--muted)}
 .calrow .cbody{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.calrow .cleft{font-size:12px;color:var(--muted);white-space:nowrap}
@@ -532,7 +540,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-04.3';
+const BUILD = '2026-12-04.4';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -2087,6 +2095,101 @@ function countdownCard() {
   const ico = /Yangi yil/i.test(h.title) ? '🎄' : /Navro/i.test(h.title) ? '🌷' : /hayit/i.test(h.title) ? '🌙' : h.kind === 'dam' ? '🎉' : '📌';
   return `<button class="cdown" data-tab="kalendar"><span class="ci" aria-hidden="true">${ico}</span><span class="ct"><span class="cl">${n === 0 ? 'Bugun' : n === 1 ? 'Ertaga' : 'Keyingi bayram'}${h.approx ? ' · taxminiy' : ''}</span><b>${esc(h.title)}</b></span>${n > 1 ? `<span class="cn"><b>${n}</b>kun</span>` : '<span class="cn"><b>🎊</b></span>'}</button>`;
 }
+// ---------- Dars jadvali: students type their group's timetable once, the whole group shares it
+S.sch = undefined;
+const DOW = ['', 'Dush', 'Sesh', 'Chor', 'Pay', 'Jum', 'Shan'];
+const DOW_FULL = ['', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
+const tashNow = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tashkent', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()).map((x) => [x.type, x.value])); return { dow: { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[p.weekday] || 0, hm: (p.hour === '24' ? '00' : p.hour) + ':' + p.minute }; };
+async function loadSchedule() { if (!TG_ID) { S.sch = null; return; } try { S.sch = await api(`/api/schedule?uid=${encodeURIComponent(uid)}`); } catch (e) { if (S.sch === undefined) S.sch = null; } }
+const isDamToday = () => (S.cal || []).some((d) => d.day === todayStr() && d.kind === 'dam' && !d.university);
+function schItem(x, now) {
+  return `<button class="schrow${now ? ' now' : ''}" data-schedit="${x.id}"><span class="st"><b>${esc(x.starts)}</b>${x.ends ? `<span>${esc(x.ends)}</span>` : ''}</span>
+    <span class="sb"><b>${esc(x.subject)}</b><span class="small">${[x.room && '📍 ' + esc(x.room), x.teacher && esc(x.teacher)].filter(Boolean).join(' · ')}</span></span>${now ? '<span class="sn">hozir</span>' : ''}</button>`;
+}
+function scheduleBlock() {
+  if (!TG_ID) return '';
+  const r = S.sch;
+  if (r === undefined) return '<div class="skeleton" style="height:90px"></div>';
+  if (!r) return '';
+  const sc = r.schedule;
+  if (!sc) {
+    const sg = r.suggestion;
+    return `<div class="glass box schjoin"><div class="label">📚 Dars jadvali</div>
+      <p class="small" style="margin:0 0 10px">Guruhingiz nomini yozing. Bir kishi jadvalni kiritsa — butun guruh ko‘radi, ertalab bot bugungi darslarni eslatadi.</p>
+      ${sg ? `<button class="primary" data-schjoin="${esc(sg.grp)}" style="margin-bottom:8px">${esc(sg.grp)} guruhiga ulanish${sg.members ? ` · ${sg.members} kishi` : ''}</button>` : ''}
+      <form id="schj" style="display:flex;gap:8px"><input id="schj-g" maxlength="30" placeholder="Masalan: BA-103" value="${sg ? '' : esc(r.grp || '')}" autocapitalize="characters" style="flex:1"><button class="btn" type="submit">Ulanish</button></form></div>`;
+  }
+  const t = tashNow(); if (!S.schDay) S.schDay = t.dow || 1;
+  const today = t.dow ? sc.items.filter((x) => x.dow === t.dow) : [];
+  let bugun;
+  if (!sc.items.length) bugun = `<p class="small" style="margin:0">Jadval hali bo‘sh. Birinchi bo‘lib darslarni kiriting — guruhdoshlaringiz rahmat aytadi 🙌</p>`;
+  else if (!t.dow) bugun = '<p class="small" style="margin:0">Bugun yakshanba — dars yo‘q 😌</p>';
+  else if (isDamToday()) bugun = '<p class="small" style="margin:0">🎉 Bugun dam olish kuni — dars yo‘q</p>';
+  else {
+    const cur = today.find((x) => x.starts <= t.hm && (x.ends || x.starts) > t.hm);
+    const nxt = today.find((x) => x.starts > t.hm);
+    bugun = cur || nxt ? `${cur ? `<div class="small">Hozir</div>${schItem(cur, true)}` : ''}${nxt ? `<div class="small" style="margin-top:6px">Keyingi · ${esc(nxt.starts)}</div>${schItem(nxt)}` : ''}`
+      : `<p class="small" style="margin:0">${today.length ? 'Bugungi darslar tugadi ✅' : 'Bugun dars yo‘q 🎉'}</p>`;
+  }
+  const day = sc.items.filter((x) => x.dow === S.schDay);
+  return `<div class="glass box schbox">
+    <div class="schhead"><div class="label" style="margin:0">📚 Dars jadvali · ${esc(sc.grp)}</div><button class="iconbtn" data-act="schmenu" aria-label="Sozlamalar" style="width:34px;height:34px">⋯</button></div>
+    <div class="schtoday">${bugun}</div>
+    <div class="schdays">${DOW.slice(1).map((d, i) => `<button class="${S.schDay === i + 1 ? 'on' : ''}${t.dow === i + 1 ? ' td' : ''}" data-schday="${i + 1}">${d}<i>${sc.items.filter((x) => x.dow === i + 1).length || ''}</i></button>`).join('')}</div>
+    <div class="schlist">${day.length ? day.map((x) => schItem(x, x.dow === t.dow && x.starts <= t.hm && (x.ends || x.starts) > t.hm)).join('') : `<p class="small" style="margin:6px 2px">${DOW_FULL[S.schDay]} kuni dars yo‘q</p>`}</div>
+    <button class="btn" data-act="schadd" style="width:100%">+ ${DOW_FULL[S.schDay]}ga dars qo‘shish</button>
+    <div class="small" style="margin-top:8px">Talabalar kiritgan · ${sc.members} kishi${sc.updated_by ? ` · oxirgi o‘zgarish: ${esc(firstName(sc.updated_by))}, ${ago(sc.updated_at)}` : ''}</div></div>`;
+}
+function schSheet(x) {
+  const sc = S.sch && S.sch.schedule; if (!sc) return;
+  const prev = sc.items.filter((i) => i.dow === S.schDay).slice(-1)[0];
+  x = x || { dow: S.schDay, starts: prev ? (prev.ends || prev.starts) : '09:00', ends: '', subject: '', room: '', teacher: '' };
+  const subs = [...new Set(sc.items.map((i) => i.subject))];
+  openSheet(sheetTop(x.id ? 'Darsni tahrirlash' : 'Dars qo‘shish') + `<form id="sf" style="display:flex;flex-direction:column;gap:12px" novalidate>
+    <label class="field">Kun<select id="sf-dow">${DOW_FULL.slice(1).map((d, i) => `<option value="${i + 1}" ${x.dow === i + 1 ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+    <div style="display:flex;gap:10px"><label class="field" style="flex:1">Boshlanadi<input id="sf-s" type="time" value="${esc(x.starts)}"></label><label class="field" style="flex:1">Tugaydi<input id="sf-e" type="time" value="${esc(x.ends || '')}"></label></div>
+    <label class="field">Fan<input id="sf-sub" maxlength="60" list="sf-subs" value="${esc(x.subject)}" placeholder="Masalan: Iqtisodiyot nazariyasi"><datalist id="sf-subs">${subs.map((s) => `<option value="${esc(s)}">`).join('')}</datalist></label>
+    <div style="display:flex;gap:10px"><label class="field" style="flex:1">Xona<input id="sf-room" maxlength="20" value="${esc(x.room || '')}" placeholder="305"></label><label class="field" style="flex:2">O‘qituvchi<input id="sf-t" maxlength="60" value="${esc(x.teacher || '')}" placeholder="ixtiyoriy"></label></div>
+    <div class="err" id="sf-err" role="alert"></div>
+    <button class="primary" type="submit">Saqlash</button>
+    ${x.id ? '<button type="button" class="btn ghost" id="sf-del" style="color:#ff8fa8">O‘chirish</button>' : ''}
+    <div class="small">O‘zgarish butun guruhga ko‘rinadi va ularga bot orqali xabar boradi.</div></form>`, (el) => {
+    const save = async (extra) => {
+      const b = $('button[type=submit]', el); b.disabled = true;
+      try {
+        await api('/api/schedule/item', { method: 'POST', body: Object.assign({ uid, id: x.id, dow: +$('#sf-dow', el).value, starts: $('#sf-s', el).value, ends: $('#sf-e', el).value, subject: $('#sf-sub', el).value.trim(), room: $('#sf-room', el).value.trim(), teacher: $('#sf-t', el).value.trim() }, extra || {}) });
+        S.schDay = +$('#sf-dow', el).value; closeSheet(); toast(extra ? 'O‘chirildi' : 'Saqlandi'); await loadSchedule(); render();
+      } catch (er) { $('#sf-err', el).textContent = er.message; b.disabled = false; }
+    };
+    $('#sf', el).addEventListener('submit', (e) => { e.preventDefault(); save(); });
+    const del = $('#sf-del', el); if (del) del.addEventListener('click', () => { if (del.dataset.c !== '1') { del.dataset.c = '1'; del.textContent = 'Rostdan o‘chirilsinmi? Yana bosing'; return; } save({ delete: true }); });
+  });
+}
+function schMenu() {
+  const sc = S.sch && S.sch.schedule; if (!sc) return;
+  const link = `https://t.me/${BOT_NAME}?startapp=kalendar`;
+  openSheet(sheetTop('Dars jadvali') + `<div style="display:flex;flex-direction:column;gap:10px">
+    <button class="glass box snowrow" id="sm-morn"><span>☀️ Ertalabki eslatma (07:30)</span><b>${sc.morning ? 'Yoqilgan' : 'O‘chirilgan'}</b></button>
+    <button class="btn" id="sm-share">📤 Guruhdoshlarga ulashish</button>
+    <button class="btn ghost" id="sm-leave">Guruhni almashtirish</button>
+    <div class="small">Guruh: <b>${esc(sc.grp)}</b> · ${esc(sc.university)}</div></div>`, (el) => {
+    $('#sm-morn', el).addEventListener('click', async () => {
+      try { const r = await api('/api/schedule/morning', { method: 'POST', body: { uid, on: !sc.morning } }); sc.morning = r.morning; $('#sm-morn b', el).textContent = sc.morning ? 'Yoqilgan' : 'O‘chirilgan'; toast(sc.morning ? 'Har kuni ertalab bot darslarni eslatadi' : 'Ertalabki eslatma o‘chirildi'); } catch (e) { toast(e.message); }
+    });
+    $('#sm-share', el).addEventListener('click', async () => {
+      const text = `📚 ${sc.grp} dars jadvali UniVoice’da! Ilovani oching → Kalendar → guruh nomiga “${sc.grp}” deb yozing. Ertalab bot bugungi darslarni o‘zi eslatadi.`;
+      if (TG && TG.openTelegramLink) TG.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`);
+      else { const ok = await copyText(text + '\n' + link); toast(ok ? 'Nusxalandi — guruh chatiga yuboring' : 'Nusxalab bo‘lmadi'); }
+    });
+    $('#sm-leave', el).addEventListener('click', async () => { try { await api('/api/schedule/leave', { method: 'POST', body: { uid } }); closeSheet(); await loadSchedule(); S.sch.suggestion = null; render(); } catch (e) { toast(e.message); } });
+  });
+}
+document.addEventListener('submit', (e) => { if (e.target && e.target.id === 'schj') { e.preventDefault(); const g = ($('#schj-g').value || '').trim(); if (g.length < 2) return toast('Guruh nomini yozing, masalan BA-103'); schJoin(g); } });
+async function schJoin(grp) {
+  if (!needProfile(null)) return;
+  try { await api('/api/schedule/join', { method: 'POST', body: { uid, grp } }); await loadSchedule(); S.schDay = 0; render(); toast('Guruhga ulandingiz'); }
+  catch (e) { toast(e.message); }
+}
 function viewKalendar() {
   const L = S.cal;
   const snow = WINTER ? `<button class="glass box snowrow" data-act="snow"><span>❄️ Qor effekti</span><b>${snowOn() ? 'Yoqilgan' : 'O‘chirilgan'}</b></button>` : '';
@@ -2105,7 +2208,7 @@ function viewKalendar() {
         <span class="cleft">${n === 0 ? 'Bugun' : n === 1 ? 'Ertaga' : n > 1 ? n + ' kun' : ''}</span></button>`;
     }).join('');
   }
-  return head('Kalendar') + offlineNote() + snow + `<div class="small" style="padding:0 4px">🔔 Dam olish kunidan bir kun oldin kechqurun bot eslatadi.</div>`
+  return head('Kalendar') + offlineNote() + scheduleBlock() + `<div class="calmonth" style="margin-top:6px">Bayramlar va muhim kunlar</div>` + snow + `<div class="small" style="padding:0 4px">🔔 Dam olish kunidan bir kun oldin kechqurun bot eslatadi.</div>`
     + (isAdmin ? '<button class="primary" data-act="caladd">+ Sana qo‘shish</button>' : '') + `<div class="callist">${body}</div>`;
 }
 function calSheet(d) {
@@ -2772,6 +2875,11 @@ document.addEventListener('click', async (e) => {
   if (d.jf !== undefined) { S.jf = d.jf; render(); return; }
   if (d.act === 'snow') { store.set('uv_snow', snowOn() ? 'off' : 'on'); setSnow(); render(); return; }
   if (d.act === 'caladd') return calSheet();
+  if (d.schday) { S.schDay = +d.schday; render(); return; }
+  if (d.schedit) return schSheet(((S.sch && S.sch.schedule && S.sch.schedule.items) || []).find((x) => x.id == d.schedit));
+  if (d.act === 'schadd') return schSheet();
+  if (d.act === 'schmenu') return schMenu();
+  if (d.schjoin) return schJoin(d.schjoin);
   if (d.caledit) return calSheet((S.cal || []).find((x) => x.id == d.caledit));
   if (d.job) return jobSheet(d.job);
   if (d.glink) {
@@ -2841,7 +2949,7 @@ async function refresh() {
   else if (S.tab === 'bolim') await Promise.all([loadHead(), loadMe()]);
   else if (S.tab === 'koproq') await loadMe();
   else if (S.tab === 'karyera') await loadJobs();
-  else if (S.tab === 'kalendar') await loadCalendar();
+  else if (S.tab === 'kalendar') await Promise.all([loadCalendar(), loadSchedule()]);
   else if (S.tab === 'klublar') await Promise.all([loadClubs(), checkAdmin()]);
   else if (S.tab === 'volontyor') await Promise.all([loadVol(), loadMe(), loadClubs(), checkAdmin()]);
   else await Promise.all([loadMe(), loadMatches(), loadRequests(), loadContacts()]);
@@ -2875,7 +2983,7 @@ const boot = async () => {
     if (c && !c.joined && sp) { try { await api(`/api/clubs/${c.id}/join`, { method: 'POST', body: { uid } }); toast(`${c.name} klubiga qo‘shildingiz`); await loadClubs(); render(); } catch (e) {} }
     clubSheet(clubLinkId);
   }
-  else if (want === 'kalendar') { S.tab = 'kalendar'; render(); }
+  else if (want === 'kalendar' || sp === 'kalendar') { S.tab = 'kalendar'; render(); await loadSchedule(); render(); }
   else if (want === 'post') { S.tab = 'ovoz'; render(); if (needProfile(() => newProblemSheet())) newProblemSheet(); }
   else if (want === 'klublar') { S.tab = 'klublar'; await loadClubs(); render(); }
   else if (want === 'volontyor') { S.tab = 'volontyor'; await Promise.all([loadVol(), loadClubs()]); render(); }
