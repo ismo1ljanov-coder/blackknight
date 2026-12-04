@@ -168,6 +168,20 @@ async function tgFilePath(fid) {
   if (path) tgPathCache.set(fid, { path, at: Date.now() });
   return path;
 }
+const fileCache = new Map(); let fileCacheBytes = 0;
+async function tgFileBytes(fid, path) {
+  const c = fileCache.get(fid);
+  if (c) { c.at = Date.now(); return c.buf; }
+  const r = await fetch(`https://api.telegram.org/file/bot${BOT_TOKEN}/${path}`).catch(() => null);
+  if (!r || !r.ok) return null;
+  const buf = new Uint8Array(await r.arrayBuffer());
+  fileCache.set(fid, { buf, at: Date.now() }); fileCacheBytes += buf.byteLength;
+  while (fileCacheBytes > 400 * 1024 * 1024 && fileCache.size > 1) {
+    let old = null; for (const [k, x] of fileCache) if (!old || x.at < old[1].at) old = [k, x];
+    fileCache.delete(old[0]); fileCacheBytes -= old[1].buf.byteLength;
+  }
+  return buf;
+}
 const START_TEXT = `Assalomu alaykum! Bu — UniVoice, talabalar ijtimoiy tarmog‘i.
 
 💬 Davra — yozing, kuzating, layk va repost qiling. #muammo ovoz to‘plasa, dekanatga yetkazamiz
@@ -2360,12 +2374,19 @@ async function route(req) {
     if (!fid) return new Response('not found', { status: 404, headers: CORS });
     const path = await tgFilePath(fid);
     if (!path) return new Response('not found', { status: 404, headers: CORS });
-    const range = req.headers.get('range');
-    const up = await fetch(`https://api.telegram.org/file/bot${BOT_TOKEN}/${path}`, { headers: range ? { range } : {} });
-    if (!up.ok && up.status !== 206) { tgPathCache.delete(fid); return new Response('not found', { status: 404, headers: CORS }); }
     const h = { ...CORS, 'content-type': mm[1] === 'video' ? (v.mime === 'video/quicktime' ? 'video/mp4' : v.mime || 'video/mp4') : 'image/jpeg', 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=86400' };
-    for (const k of ['content-length', 'content-range']) { const x = up.headers.get(k); if (x) h[k] = x; }
-    return new Response(up.body, { status: up.status, headers: h });
+    // Telegram's file server doesn't honour Range, so players stalled midway. Fetch the whole file once
+    // (≤20 MB, kept in memory per isolate) and serve byte ranges ourselves.
+    const buf = await tgFileBytes(fid, path);
+    if (!buf) { tgPathCache.delete(fid); return new Response('not found', { status: 404, headers: CORS }); }
+    const total = buf.byteLength, range = req.headers.get('range');
+    const rm = range && range.match(/bytes=(\d*)-(\d*)/);
+    if (rm && (rm[1] || rm[2])) {
+      let a = rm[1] ? +rm[1] : Math.max(0, total - +rm[2]), b = rm[1] && rm[2] ? Math.min(+rm[2], total - 1) : total - 1;
+      if (a >= total || a > b) return new Response(null, { status: 416, headers: { ...h, 'content-range': `bytes */${total}` } });
+      return new Response(buf.subarray(a, b + 1), { status: 206, headers: { ...h, 'content-range': `bytes ${a}-${b}/${total}`, 'content-length': String(b - a + 1) } });
+    }
+    return new Response(buf, { status: 200, headers: { ...h, 'content-length': String(total) } });
   }
   if ((mm = p.match(/^\/api\/admin\/problems\/(\d+)\/block$/)) && m === 'POST') {
     if (!admin) return bad('forbidden', 403);
