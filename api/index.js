@@ -2964,6 +2964,7 @@ async function warNoticeJob() {
   for (const team of [...WAR_TEAMS, WAR_OTHER]) {
     const s0 = st[team] && st[team].day === day ? st[team] : { day, count: 0, last: (st[team] && st[team].last) || 0 };
     if (s0.count >= 1) continue;
+    if (Date.now() - started > 25000) break;   // the rest go out on the next 5-minute run of this slot
     const rows = (await q("SELECT id, team FROM snow_war WHERE kind='throw' AND target=$1 AND id > $2 ORDER BY id", [team, s0.last])).rows;
     if (rows.length < 5) continue;
     const by = {}; for (const r of rows) by[r.team] = (by[r.team] || 0) + 1;
