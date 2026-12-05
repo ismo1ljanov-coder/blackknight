@@ -2226,8 +2226,8 @@ async function route(req) {
         me = { team, left: Math.max(0, WAR_DAILY - used), points: mine, place: board.findIndex((b) => b.team === team) + 1 };
       }
     }
-    const feed = (await q(`SELECT w.team, w.kind, w.points, u.name FROM snow_war w LEFT JOIN users u ON u.id=w.user_id ORDER BY w.id DESC LIMIT 8`)).rows
-      .map((r) => ({ who: callName(r.name), team: r.team, kind: r.kind, points: r.points }));
+    const feed = (await q(`SELECT w.team, w.kind, w.points, w.target, u.name FROM snow_war w LEFT JOIN users u ON u.id=w.user_id ORDER BY w.id DESC LIMIT 8`)).rows
+      .map((r) => ({ who: callName(r.name), team: r.team, kind: r.kind, points: r.points, target: r.target }));
     return json({ end, active: !!end && Date.now() < end.getTime(), board, me, feed });
   }
   if (p === '/api/snowwar/throw' && m === 'POST') {
@@ -2237,8 +2237,10 @@ async function route(req) {
     if (!team) return bad('Profilda yo‘nalishingizni tanlang — jamoangiz shunga qarab belgilanadi');
     const used = (await q("SELECT count(*)::int n FROM snow_war WHERE user_id=$1 AND kind='throw' AND (created_at AT TIME ZONE 'Asia/Tashkent')::date = (now() AT TIME ZONE 'Asia/Tashkent')::date", [body.uid])).rows[0].n;
     if (used >= WAR_DAILY) return bad('Bugungi 10 ta qoringiz tugadi. Do‘stlaringizni chaqiring — har biri +3/+5 ball!', 429);
-    await q("INSERT INTO snow_war (user_id, team, kind, points) VALUES ($1,$2,'throw',1) RETURNING 1 x", [body.uid, team]);
-    return json({ ok: true, team, left: WAR_DAILY - used - 1 });
+    const target = [...WAR_TEAMS, WAR_OTHER].includes(body.target) && body.target !== team ? body.target : null;
+    if (!target) return bad('Qaysi jamoaga otishni tanlang');
+    await q("INSERT INTO snow_war (user_id, team, kind, points, target) VALUES ($1,$2,'throw',1,$3) RETURNING 1 x", [body.uid, team, target]);
+    return json({ ok: true, team, target, left: WAR_DAILY - used - 1 });
   }
   // ---- dars jadvali: one timetable per (university, group), typed in by students, shared by the whole group
   if (p === '/api/schedule' && m === 'GET') {
@@ -2858,8 +2860,9 @@ async function warAward(userId, kind, points, ref) {
 }
 async function warBoard() {
   const pts = Object.fromEntries((await q('SELECT team, sum(points)::int p FROM snow_war GROUP BY team')).rows.map((r) => [r.team, r.p]));
+  const hits = Object.fromEntries((await q('SELECT target, count(*)::int n FROM snow_war WHERE target IS NOT NULL GROUP BY target')).rows.map((r) => [r.target, r.n]));
   const mem = {}; for (const r of (await q("SELECT major, count(*)::int n FROM users WHERE major IS NOT NULL AND major <> '' GROUP BY major")).rows) { const t = warTeam(r.major); mem[t] = (mem[t] || 0) + r.n; }
-  return [...WAR_TEAMS, WAR_OTHER].map((t) => ({ team: t, members: mem[t] || 0, points: pts[t] || 0, avg: mem[t] ? Math.round((pts[t] || 0) / mem[t] * 10) / 10 : 0 }))
+  return [...WAR_TEAMS, WAR_OTHER].map((t) => ({ team: t, members: mem[t] || 0, points: pts[t] || 0, hits: hits[t] || 0, avg: mem[t] ? Math.round((pts[t] || 0) / mem[t] * 10) / 10 : 0 }))
     .sort((a, b) => b.avg - a.avg || b.points - a.points);
 }
 function warInviteUrl(tgId, team, place) {

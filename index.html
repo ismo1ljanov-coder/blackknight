@@ -466,9 +466,10 @@ body.winter nav::before{content:'';position:absolute;left:10px;right:10px;top:-6
 .snowrow{display:flex;justify-content:space-between;align-items:center;width:100%;color:var(--fg);font:600 15px var(--font);cursor:pointer}.snowrow b{color:#3fe3f2}
 .callist{display:flex;flex-direction:column;gap:8px}.calmonth{font-size:13px;font-weight:800;color:var(--muted);margin:10px 4px 0;text-transform:capitalize}
 .wrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.wrow:last-of-type{border-bottom:0}.wrow.me .wt{color:var(--cy,#3fe3f2)}
-.wn{width:22px;text-align:center;color:var(--muted)}.wt{width:44%;display:flex;flex-direction:column;font-weight:600;font-size:14px}.wt i{font-style:normal;font-weight:400;font-size:11px;color:var(--muted)}
+.wn{width:22px;text-align:center;color:var(--muted)}.wt{width:38%;display:flex;flex-direction:column;font-weight:600;font-size:14px}.wt i{font-style:normal;font-weight:400;font-size:11px;color:var(--muted)}
 .wb{flex:1;height:8px;border-radius:4px;background:rgba(var(--wh),.08);overflow:hidden}.wb span{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3fe3f2,#9a6bff);transition:width .5s}.wa{width:36px;text-align:right}
-.wme{display:flex;align-items:center;gap:10px;margin-bottom:10px}.wme div{display:flex;flex-direction:column}.wthrow{width:100%;height:52px;font-size:17px}.wthrow span{opacity:.7;font-size:14px;margin-left:6px}
+.wshot{margin-left:6px;padding:6px 10px;border-radius:999px;border:1px solid rgba(63,227,242,.5);background:rgba(63,227,242,.12);color:var(--fg);font:inherit;font-size:12px;white-space:nowrap}.wshot0{width:52px}
+.wleft{font-size:14px;margin:0}.wme{display:flex;align-items:center;gap:10px;margin-bottom:10px}.wme div{display:flex;flex-direction:column}.wthrow{width:100%;height:52px;font-size:17px}.wthrow span{opacity:.7;font-size:14px;margin-left:6px}
 .wthrow[aria-disabled=true]{opacity:.5}.wf{font-size:13px;padding:4px 0}.wf span{color:var(--muted)}.pop{animation:wpop .4s}@keyframes wpop{40%{transform:scale(1.06)}}
 .schbox{display:flex;flex-direction:column;gap:10px}.schhead{display:flex;justify-content:space-between;align-items:center}
 .schtoday{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;background:linear-gradient(135deg,rgba(63,227,242,.1),rgba(154,107,255,.1))}
@@ -545,7 +546,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-05.2';
+const BUILD = '2026-12-05.3';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -2210,12 +2211,12 @@ function viewQorjang() {
   if (w === undefined) return head('Qor jangi') + '<div class="skeleton" style="height:320px"></div>';
   if (!w) return head('Qor jangi') + '<div class="glass box"><p class="small">Yuklab bo‘lmadi. Qayta urinib ko‘ring.</p></div>';
   const max = Math.max(1, ...w.board.map((b) => b.avg)); const me = w.me;
-  const rows = w.board.map((b, i) => `<div class="wrow${me && me.team === b.team ? ' me' : ''}"><span class="wn">${i === 0 && b.points ? '🏆' : i + 1}</span><span class="wt">${esc(b.team)}<i>${b.members} a’zo · ${b.points} ball</i></span><span class="wb"><span style="width:${Math.round(b.avg / max * 100)}%"></span></span><b class="wa">${b.avg.toFixed(1)}</b></div>`).join('');
-  const feed = (w.feed || []).map((f) => `<div class="wf"><b>${esc(f.who)}</b> · ${esc(f.team)} <span>${f.kind === 'throw' ? '❄️ +1' : f.kind === 'invite' ? '🎉 yangi a’zo +5' : '🤝 do‘st +3'}</span></div>`).join('') || '<p class="small">Hali hech kim qor otmadi. Birinchi bo‘ling!</p>';
+  const rows = w.board.map((b, i) => `<div class="wrow${me && me.team === b.team ? ' me' : ''}"><span class="wn">${i === 0 && b.points ? '🏆' : i + 1}</span><span class="wt">${esc(b.team)}<i>${b.members} a’zo · ${b.points} ball${b.hits ? ` · 💥 ${b.hits} qor yedi` : ''}</i></span><span class="wb"><span style="width:${Math.round(b.avg / max * 100)}%"></span></span><b class="wa">${b.avg.toFixed(1)}</b>${me && w.active && me.team !== b.team ? `<button class="wshot" data-act="warthrow" data-team="${esc(b.team)}" aria-label="${esc(b.team)} jamoasiga qor otish">❄️ Ot</button>` : '<span class="wshot0"></span>'}</div>`).join('');
+  const feed = (w.feed || []).map((f) => `<div class="wf"><b>${esc(f.who)}</b> · ${esc(f.team)} <span>${f.kind === 'throw' ? (f.target ? `→ ${esc(f.target)}’ga qor otdi 💥` : '❄️ +1') : f.kind === 'invite' ? '🎉 yangi a’zo +5' : '🤝 do‘st +3'}</span></div>`).join('') || '<p class="small">Hali hech kim qor otmadi. Birinchi bo‘ling!</p>';
   const mine = !TG_ID ? '<p class="small">O‘ynash uchun Telegram orqali kiring.</p>'
     : !me ? '<p class="small" style="margin:0 0 10px">Jamoangiz yo‘nalishingizga qarab belgilanadi.</p><button class="primary" data-tab="profil">Yo‘nalishni tanlash</button>'
     : `<div class="wme"><div><b>Jamoangiz: ${esc(me.team)}</b><span class="small">${w.board[0].points ? me.place + '-o‘rin · ' : ''}siz ${me.points} ball keltirdingiz</span></div></div>
-      ${w.active ? `<button class="primary wthrow" data-act="warthrow"${me.left ? '' : ' aria-disabled="true"'}>❄️ Qor otish <span>${me.left}/10</span></button>
+      ${w.active ? `<p class="wleft">❄️ Bugun yana <b>${me.left}</b> ta qor otishingiz mumkin — yuqoridagi raqib jamoa yonidagi <b>«Ot»</b> tugmasini bosing.</p>
       <button class="btn" data-act="warinvite" style="width:100%;margin-top:8px">📣 Do‘stlaringizni musobaqaga chaqiring</button>
       <p class="small" style="margin:8px 0 0">Do‘stingiz havolani ochsa <b>+3</b>, yangi a’zo bo‘lib kelsa <b>+5</b> ball.</p>` : '<p class="small">Qor jangi yakunlandi 🏁</p>'}`;
   return head('Qor jangi') + `<div class="glass box"><div class="schhead"><div class="label" style="margin:0">❄️ Fakultetlar qor jangi</div><span class="small">⛄ qor erigunicha</span></div>
@@ -2224,10 +2225,10 @@ function viewQorjang() {
     <div class="glass box"><div class="label">Jonli lenta</div>${feed}</div>`;
 }
 async function warThrow(btn) {
-  const me = S.war && S.war.me; if (!me) return;
+  const me = S.war && S.war.me; if (!me) return; const target = btn.dataset.team;
   if (!me.left) return toast('Bugungi qorlaringiz tugadi. Do‘stlaringizni chaqiring — har biri +3/+5!');
   btn.classList.add('pop'); try { TG && TG.HapticFeedback && TG.HapticFeedback.impactOccurred('light'); } catch (e) {}
-  try { const r = await api('/api/snowwar/throw', { method: 'POST', body: { uid } }); me.left = r.left; toast(`Tegdi! ${r.team} +1 ❄️`); await loadWar(); render(); }
+  try { const r = await api('/api/snowwar/throw', { method: 'POST', body: { uid, target } }); me.left = r.left; toast(`💥 ${r.target}’ga tegdi! ${r.team} +1`); await loadWar(); render(); }
   catch (e) { toast(e.message); }
 }
 function warInvite() {
