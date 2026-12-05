@@ -747,6 +747,29 @@ async function tgWebhook(req) {
       return json({ ok: true });
     }
     if (text.startsWith('/start')) await q(`INSERT INTO bot_starts (user_id) VALUES ($1) ON CONFLICT (user_id) DO UPDATE SET last_at=now() RETURNING 1 x`, [me]).catch(() => {});
+    // Faculty snow war invite: t.me/<bot>?start=jang_<tgid>
+    const jm = text.match(/^\/start\s+jang_(\d+)/);
+    if (jm) {
+      const nm = [msg.from.first_name, msg.from.last_name].filter(Boolean).join(' ').slice(0, 60) || msg.from.username || 'Talaba';
+      const existed = (await q('SELECT 1 x FROM users WHERE id=$1', [me])).rowCount > 0;
+      await q('INSERT INTO users (id, name, username) VALUES ($1,$2,$3) ON CONFLICT (id) DO NOTHING RETURNING 1 x', [me, nm, msg.from.username ? String(msg.from.username).toLowerCase().slice(0, 40) : null]);
+      const inviter = 'tg' + jm[1]; const myName = msg.from.first_name || callName(nm);
+      const iv = inviter !== me ? (await q('SELECT name, major FROM users WHERE id=$1', [inviter])).rows[0] : null;
+      const kb = { inline_keyboard: [] };
+      if (WEBAPP_URL) kb.inline_keyboard.push([{ text: '❄️ Qor jangiga kirish', web_app: { url: warAppUrl() } }]);
+      await tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', reply_markup: kb,
+        text: `❄️ <b>Fakultetlar qor jangi!</b>\n\n${iv ? `<b>${esc(callName(iv.name))}</b> seni yordamga chaqirdi.\n\n` : ''}Har bir talaba o‘z yo‘nalishi uchun o‘ynaydi: kuniga 10 ta qor otasan, do‘stlaringni chaqirsang — yana ko‘proq ball.\n\nG‘olib yakshanba 20:00 da aniqlanadi 🏆\n\n${existed ? 'Tugmani bosib, jamoangga qor ot 👇' : 'Avval profilingda yo‘nalishingni tanla — jamoang shunga qarab belgilanadi 👇'}` });
+      if (iv && warTeam(iv.major)) {
+        const pts = existed ? 3 : 5;
+        const team = await warAward(inviter, existed ? 'friend' : 'invite', pts, `${inviter}>${me}`);
+        if (team) {
+          const note = { chat_id: jm[1], parse_mode: 'HTML', text: `🎯 ${esc(myName)} chaqiruvingiz bilan ${existed ? 'qor jangiga qo‘shildi' : 'UniVoice’ga keldi'}! <b>${esc(team)} +${pts}</b> ❄️` };
+          const r1 = await tg('sendMessage', note).catch(() => null);
+          if (!(r1 && r1.ok) && moved()) await tg('sendMessage', note, OLD_TOKEN).catch(() => {});
+        }
+      }
+      return json({ ok: true });
+    }
     // First-snow care note: t.me/<bot>?start=gm_<tgid> — someone told you to dress warmly.
     const gm = text.match(/^\/start\s+gm_(\d+)/);
     if (gm) {
@@ -784,6 +807,7 @@ async function tgWebhook(req) {
       const ins = await q('INSERT INTO snowballs (from_id, to_id) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING 1 x', [fromId, me]);
       await tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', text: `❄️💥 <b>${esc(tName)}</b> senga qor otdi!\n\nJimgina turma — qaytarib ot 👇\n\n<i>UniVoice — talabalar ijtimoiy tarmog‘i. Birinchi qor muborak!</i>`, reply_markup: kb });
       if (ins.rowCount) {
+        await warAward(fromId, 'friend', 3, `${fromId}>${me}`).catch(() => {});
         const hits = (await q('SELECT count(*)::int n FROM snowballs WHERE from_id=$1', [fromId])).rows[0].n;
         const note = { chat_id: fromId.slice(2), parse_mode: 'HTML', text: `🎯 <b>Tegdi!</b> ${esc(myName)} qoringizni oldi ❄️${hits > 1 ? `\n\nSiz jami <b>${hits} ta</b> do‘stingizga qor otdingiz ☃️` : ''}` };
         const r1 = await tg('sendMessage', note).catch(() => null);
@@ -2190,6 +2214,32 @@ async function route(req) {
     return json({ volunteers: r.rows.map((v) => ({ ...v, level: vlevel(v.hours).level })) });
   }
 
+  // ---- faculty snow war
+  if (p === '/api/snowwar' && m === 'GET') {
+    const end = await warEnd(); const board = await warBoard();
+    let me = null;
+    if (validUid(uid)) {
+      const u = (await q('SELECT major FROM users WHERE id=$1', [uid])).rows[0]; const team = warTeam(u && u.major);
+      if (team) {
+        const used = (await q("SELECT count(*)::int n FROM snow_war WHERE user_id=$1 AND kind='throw' AND (created_at AT TIME ZONE 'Asia/Tashkent')::date = (now() AT TIME ZONE 'Asia/Tashkent')::date", [uid])).rows[0].n;
+        const mine = (await q('SELECT coalesce(sum(points),0)::int p FROM snow_war WHERE user_id=$1', [uid])).rows[0].p;
+        me = { team, left: Math.max(0, WAR_DAILY - used), points: mine, place: board.findIndex((b) => b.team === team) + 1 };
+      }
+    }
+    const feed = (await q(`SELECT w.team, w.kind, w.points, u.name FROM snow_war w LEFT JOIN users u ON u.id=w.user_id ORDER BY w.id DESC LIMIT 8`)).rows
+      .map((r) => ({ who: callName(r.name), team: r.team, kind: r.kind, points: r.points }));
+    return json({ end, active: !!end && Date.now() < end.getTime(), board, me, feed });
+  }
+  if (p === '/api/snowwar/throw' && m === 'POST') {
+    if (!validUid(body.uid) || !(await userExists(body.uid))) return bad('Avval profilni to‘ldiring', 401);
+    if (!(await warActive())) return bad('Qor jangi yakunlangan');
+    const u = (await q('SELECT major FROM users WHERE id=$1', [body.uid])).rows[0]; const team = warTeam(u && u.major);
+    if (!team) return bad('Profilda yo‘nalishingizni tanlang — jamoangiz shunga qarab belgilanadi');
+    const used = (await q("SELECT count(*)::int n FROM snow_war WHERE user_id=$1 AND kind='throw' AND (created_at AT TIME ZONE 'Asia/Tashkent')::date = (now() AT TIME ZONE 'Asia/Tashkent')::date", [body.uid])).rows[0].n;
+    if (used >= WAR_DAILY) return bad('Bugungi 10 ta qoringiz tugadi. Do‘stlaringizni chaqiring — har biri +3/+5 ball!', 429);
+    await q("INSERT INTO snow_war (user_id, team, kind, points) VALUES ($1,$2,'throw',1) RETURNING 1 x", [body.uid, team]);
+    return json({ ok: true, team, left: WAR_DAILY - used - 1 });
+  }
   // ---- dars jadvali: one timetable per (university, group), typed in by students, shared by the whole group
   if (p === '/api/schedule' && m === 'GET') {
     if (!validUid(uid)) return json({ schedule: null });
@@ -2786,6 +2836,39 @@ async function remindJob() {
   return json(res);
 }
 
+// ---- Faculty snow war (Dec 5–6 2026). Team = the student's major; the six big majors play,
+// everyone else is «Boshqa yo‘nalishlar». 10 throws a day; a friend brought in by link: +3, a brand-new member: +5.
+const WAR_TEAMS = ['ELT', 'IT', 'Business Administration', 'Accounting & Finance', 'Business Management', 'Tourism Management'];
+const WAR_OTHER = 'Boshqa yo‘nalishlar';
+const WAR_DAILY = 10;
+const warTeam = (major) => (major ? (WAR_TEAMS.includes(major) ? major : WAR_OTHER) : null);
+let warEndCache = null;
+async function warEnd() {
+  if (warEndCache && Date.now() - warEndCache.at < 60000) return warEndCache.v;
+  const r = (await q("SELECT value FROM settings WHERE key='snowwar_end'")).rows[0];
+  warEndCache = { v: r ? new Date(r.value) : null, at: Date.now() }; return warEndCache.v;
+}
+async function warActive() { const e = await warEnd(); return !!e && Date.now() < e.getTime(); }
+async function warAward(userId, kind, points, ref) {
+  if (!(await warActive())) return null;
+  const u = (await q('SELECT major FROM users WHERE id=$1', [userId])).rows[0]; const team = warTeam(u && u.major);
+  if (!team) return null;
+  const r = await q('INSERT INTO snow_war (user_id, team, kind, points, ref) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id', [userId, team, kind, points, ref || null]);
+  return r.rowCount ? team : null;
+}
+async function warBoard() {
+  const pts = Object.fromEntries((await q('SELECT team, sum(points)::int p FROM snow_war GROUP BY team')).rows.map((r) => [r.team, r.p]));
+  const mem = {}; for (const r of (await q("SELECT major, count(*)::int n FROM users WHERE major IS NOT NULL AND major <> '' GROUP BY major")).rows) { const t = warTeam(r.major); mem[t] = (mem[t] || 0) + r.n; }
+  return [...WAR_TEAMS, WAR_OTHER].map((t) => ({ team: t, members: mem[t] || 0, points: pts[t] || 0, avg: mem[t] ? Math.round((pts[t] || 0) / mem[t] * 10) / 10 : 0 }))
+    .sort((a, b) => b.avg - a.avg || b.points - a.points);
+}
+function warInviteUrl(tgId, team, place) {
+  const link = `https://t.me/${BOT_USERNAME}?start=jang_${tgId}`;
+  const text = `❄️ ${team} fakulteti qor jangida ${place}-o‘rinda! Yordamga kel — jamoamizga qor ot 👉`;
+  return `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+}
+const warAppUrl = () => (WEBAPP_URL ? WEBAPP_URL.replace(/[?#].*$/, '') + '?open=qorjang' : '');
+
 // ---- First snow (Dec 2026): greeting with a «throw a snowball at a friend» share button.
 // Sent from the OLD bot (everyone who ever used it is reachable there); the snowball link opens the new bot,
 // so each throw also brings the friend over. Each person once (reminders kind 'snow1'); ?to=tg<id> = one preview.
@@ -2833,11 +2916,41 @@ async function snowJob(to, budgetMs = 0) {
   return json(res);
 }
 
+
+async function warJob(to, budgetMs = 0) {
+  const tag = 'war1';
+  const board = await warBoard();
+  const rows = to ? (await q("SELECT $1::text user_id, (SELECT name FROM users WHERE id=$1) name, (SELECT major FROM users WHERE id=$1) major", [to])).rows
+    : (await q(`SELECT a.user_id, u.name, u.major FROM (SELECT user_id FROM bot_starts UNION SELECT id FROM users WHERE id LIKE 'tg%') a
+        LEFT JOIN users u ON u.id=a.user_id
+        WHERE a.user_id LIKE 'tg%' AND a.user_id NOT LIKE 'tg99000000%'
+          AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=a.user_id AND r.kind=$1)
+          AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=a.user_id AND r.kind='snow1' AND NOT r.ok)
+        ORDER BY u.last_seen DESC NULLS LAST`, [tag])).rows;
+  const res = { kind: 'war', preview: !!to, targets: rows.length, sent: 0, failed: 0, stopped: null }, started = Date.now();
+  for (const r of rows) {
+    if (budgetMs && Date.now() - started > budgetMs) { res.stopped = 'time'; break; }
+    const id = r.user_id.slice(2), nm = r.name ? callName(r.name) : '', team = warTeam(r.major);
+    const place = team ? board.findIndex((b) => b.team === team) + 1 : 0;
+    const text = `❄️ <b>Bugun yana qor! Fakultetlar qor jangi boshlandi${nm ? ', ' + esc(nm) : ''}!</b>\n\n${team ? `Sizning jamoangiz: <b>${esc(team)}</b> — hozir ${place}-o‘rinda.` : 'Jamoangiz yo‘nalishingizga qarab belgilanadi — ilovada profilingizni to‘ldiring.'}\n\nHar kuni 10 ta qor otasiz. Do‘stingizni chaqirsangiz <b>+3</b>, yangi a’zo olib kelsangiz <b>+5</b> ball. G‘olib — har a’zoga eng ko‘p ball to‘plagan fakultet, shuning uchun kichik fakultetlar ham yuta oladi 💪\n\n🏆 Yakshanba 20:00 da g‘olib e’lon qilinadi, g‘oliblar profilida ❄️ «Qor chempioni» belgisi paydo bo‘ladi.`;
+    const kb = { inline_keyboard: [[{ text: '❄️ Qor jangiga kirish', url: `https://t.me/${BOT_USERNAME}?start=jang_0` }]] };
+    if (team) kb.inline_keyboard.push([{ text: '📣 Do‘stlarni musobaqaga chaqirish', url: warInviteUrl(id, team, place) }]);
+    const payload = { chat_id: id, parse_mode: 'HTML', text, reply_markup: kb, disable_web_page_preview: true };
+    let t = await tg('sendMessage', payload).catch(() => null);
+    if (!(t && t.ok) && moved()) t = await tg('sendMessage', payload, OLD_TOKEN).catch(() => null);
+    const ok = !!(t && t.ok); res[ok ? 'sent' : 'failed']++;
+    if (!to) await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, tag, ok]);
+    await new Promise((z) => setTimeout(z, 50));
+  }
+  await q('INSERT INTO selftest (result) VALUES ($1) RETURNING 1 x', [JSON.stringify({ campaign: res })]).catch(() => {});
+  return json(res);
+}
 // Two targeted nudges (Nov 2026). kind=knight: profile filled but no badge yet. kind=profile: profile not filled.
 // ?to=tg<id> sends a preview to that one person only and logs nothing. Team members are never targeted.
 async function campaignJob(kind, to, budgetMs = 0) {
   const left = Math.max(0, KNIGHT_LIMIT - (await q('SELECT count(*)::int n FROM users WHERE knight_no IS NOT NULL')).rows[0].n);
   if (kind === 'snow') return snowJob(to, budgetMs);
+  if (kind === 'war') return warJob(to, budgetMs);
   const tag = { knight: 'cmp_knight1', profile: 'cmp_profile1', vacsorry: 'cmp_vacsorry1' }[kind];
   if (!tag) return bad('kind: knight | profile | vacsorry');
   if (kind === 'vacsorry') return vacSorryJob(tag, to, budgetMs);
