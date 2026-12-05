@@ -758,7 +758,7 @@ async function tgWebhook(req) {
       const kb = { inline_keyboard: [] };
       if (WEBAPP_URL) kb.inline_keyboard.push([{ text: '❄️ Qor jangiga kirish', web_app: { url: warAppUrl() } }]);
       await tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', reply_markup: kb,
-        text: `❄️ <b>Fakultetlar qor jangi!</b>\n\n${iv ? `<b>${esc(callName(iv.name))}</b> seni yordamga chaqirdi.\n\n` : ''}Har bir talaba o‘z yo‘nalishi uchun o‘ynaydi: kuniga 10 ta qor otasan, do‘stlaringni chaqirsang — yana ko‘proq ball.\n\nG‘olib yakshanba 20:00 da aniqlanadi 🏆\n\n${existed ? 'Tugmani bosib, jamoangga qor ot 👇' : 'Avval profilingda yo‘nalishingni tanla — jamoang shunga qarab belgilanadi 👇'}` });
+        text: `❄️ <b>Fakultetlar qor jangi!</b>\n\n${iv ? `<b>${esc(callName(iv.name))}</b> seni yordamga chaqirdi.\n\n` : ''}Har bir talaba o‘z yo‘nalishi uchun o‘ynaydi: kuniga 10 ta qor otasan, do‘stlaringni chaqirsang — yana ko‘proq ball.\n\nJang ko‘chada qor erigunicha davom etadi ⛄\n\n${existed ? 'Tugmani bosib, jamoangga qor ot 👇' : 'Avval profilingda yo‘nalishingni tanla — jamoang shunga qarab belgilanadi 👇'}` });
       if (iv && warTeam(iv.major)) {
         const pts = existed ? 3 : 5;
         const team = await warAward(inviter, existed ? 'friend' : 'invite', pts, `${inviter}>${me}`);
@@ -2864,7 +2864,7 @@ async function warBoard() {
 }
 function warInviteUrl(tgId, team, place) {
   const link = `https://t.me/${BOT_USERNAME}?start=jang_${tgId}`;
-  const text = `❄️ ${team} fakulteti qor jangida ${place}-o‘rinda! Yordamga kel — jamoamizga qor ot 👉`;
+  const text = `❄️ Fakultetlar qor jangi boshlandi! ${team} jamoasiga yordamga kel — qor ot 👉`;
   return `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
 }
 const warAppUrl = () => (WEBAPP_URL ? WEBAPP_URL.replace(/[?#].*$/, '') + '?open=qorjang' : '');
@@ -2932,7 +2932,7 @@ async function warJob(to, budgetMs = 0) {
     if (budgetMs && Date.now() - started > budgetMs) { res.stopped = 'time'; break; }
     const id = r.user_id.slice(2), nm = r.name ? callName(r.name) : '', team = warTeam(r.major);
     const place = team ? board.findIndex((b) => b.team === team) + 1 : 0;
-    const text = `❄️ <b>Bugun yana qor! Fakultetlar qor jangi boshlandi${nm ? ', ' + esc(nm) : ''}!</b>\n\n${team ? `Sizning jamoangiz: <b>${esc(team)}</b> — hozir ${place}-o‘rinda.` : 'Jamoangiz yo‘nalishingizga qarab belgilanadi — ilovada profilingizni to‘ldiring.'}\n\nHar kuni 10 ta qor otasiz. Do‘stingizni chaqirsangiz <b>+3</b>, yangi a’zo olib kelsangiz <b>+5</b> ball. G‘olib — har a’zoga eng ko‘p ball to‘plagan fakultet, shuning uchun kichik fakultetlar ham yuta oladi 💪\n\n🏆 Yakshanba 20:00 da g‘olib e’lon qilinadi, g‘oliblar profilida ❄️ «Qor chempioni» belgisi paydo bo‘ladi.`;
+    const text = `❄️ <b>Bugun yana qor! Fakultetlar qor jangi boshlandi${nm ? ', ' + esc(nm) : ''}!</b>\n\n${team ? `Sizning jamoangiz: <b>${esc(team)}</b>. Hamma 0 balldan boshlayapti!` : 'Jamoangiz yo‘nalishingizga qarab belgilanadi — ilovada profilingizni to‘ldiring.'}\n\nHar kuni 10 ta qor otasiz. Do‘stingizni chaqirsangiz <b>+3</b>, yangi a’zo olib kelsangiz <b>+5</b> ball. G‘olib — har a’zoga eng ko‘p ball to‘plagan fakultet, shuning uchun kichik fakultetlar ham yuta oladi 💪\n\n⛄ Jang <b>ko‘chada qor erigunicha</b> davom etadi. Qor erigan kuni g‘olib e’lon qilinadi: g‘olib jamoa a’zolari profilida ❄️ «Qor chempioni» belgisi paydo bo‘ladi, kanal va botda butun universitetga tabriklanadi 🏆`;
     const kb = { inline_keyboard: [[{ text: '❄️ Qor jangiga kirish', url: `https://t.me/${BOT_USERNAME}?start=jang_0` }]] };
     if (team) kb.inline_keyboard.push([{ text: '📣 Do‘stlarni musobaqaga chaqirish', url: warInviteUrl(id, team, place) }]);
     const payload = { chat_id: id, parse_mode: 'HTML', text, reply_markup: kb, disable_web_page_preview: true };

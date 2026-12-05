@@ -545,7 +545,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-05.1';
+const BUILD = '2026-12-05.2';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -2198,11 +2198,12 @@ async function schJoin(grp) {
 // ---------- Faculty snow war
 S.war = undefined;
 async function loadWar() { try { S.war = await api(`/api/snowwar${TG_ID ? '?uid=' + encodeURIComponent(uid) : ''}`); } catch (e) { if (S.war === undefined) S.war = null; } }
-function warLeft(end) { const ms = new Date(end) - Date.now(); if (ms <= 0) return 'yakunlandi'; const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000); return h >= 24 ? `${Math.floor(h / 24)} kun ${h % 24} soat` : `${h} soat ${m} daqiqa`; }
+function warLeft(end) { return 'qor erigunicha'; }
+function _warLeftOld(end) { const ms = new Date(end) - Date.now(); if (ms <= 0) return 'yakunlandi'; const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000); return h >= 24 ? `${Math.floor(h / 24)} kun ${h % 24} soat` : `${h} soat ${m} daqiqa`; }
 function warBanner() {
   const w = S.war; if (!w || !w.active) return '';
   const me = w.me, top = w.board[0];
-  return `<button class="cdown warban" data-tab="qorjang"><span class="ci" aria-hidden="true">❄️</span><span class="ct"><span class="cl">Fakultetlar qor jangi · ${warLeft(w.end)} qoldi</span><b>${me ? `${esc(me.team)} — ${me.place}-o‘rinda` : `Yetakchi: ${esc(top.team)}`}</b></span><span class="cn"><b>${me ? me.left : '🏆'}</b>${me ? 'qor' : ''}</span></button>`;
+  return `<button class="cdown warban" data-tab="qorjang"><span class="ci" aria-hidden="true">❄️</span><span class="ct"><span class="cl">Fakultetlar qor jangi · qor erigunicha</span><b>${me ? (top.points ? `${esc(me.team)} — ${me.place}-o‘rinda` : `Jamoangiz: ${esc(me.team)}`) : (top.points ? `Yetakchi: ${esc(top.team)}` : 'Hamma 0 dan boshlayapti')}</b></span><span class="cn"><b>${me ? me.left : '🏆'}</b>${me ? 'qor' : ''}</span></button>`;
 }
 function viewQorjang() {
   const w = S.war;
@@ -2213,12 +2214,12 @@ function viewQorjang() {
   const feed = (w.feed || []).map((f) => `<div class="wf"><b>${esc(f.who)}</b> · ${esc(f.team)} <span>${f.kind === 'throw' ? '❄️ +1' : f.kind === 'invite' ? '🎉 yangi a’zo +5' : '🤝 do‘st +3'}</span></div>`).join('') || '<p class="small">Hali hech kim qor otmadi. Birinchi bo‘ling!</p>';
   const mine = !TG_ID ? '<p class="small">O‘ynash uchun Telegram orqali kiring.</p>'
     : !me ? '<p class="small" style="margin:0 0 10px">Jamoangiz yo‘nalishingizga qarab belgilanadi.</p><button class="primary" data-tab="profil">Yo‘nalishni tanlash</button>'
-    : `<div class="wme"><div><b>Jamoangiz: ${esc(me.team)}</b><span class="small">${me.place}-o‘rin · siz ${me.points} ball keltirdingiz</span></div></div>
+    : `<div class="wme"><div><b>Jamoangiz: ${esc(me.team)}</b><span class="small">${w.board[0].points ? me.place + '-o‘rin · ' : ''}siz ${me.points} ball keltirdingiz</span></div></div>
       ${w.active ? `<button class="primary wthrow" data-act="warthrow"${me.left ? '' : ' aria-disabled="true"'}>❄️ Qor otish <span>${me.left}/10</span></button>
       <button class="btn" data-act="warinvite" style="width:100%;margin-top:8px">📣 Do‘stlaringizni musobaqaga chaqiring</button>
       <p class="small" style="margin:8px 0 0">Do‘stingiz havolani ochsa <b>+3</b>, yangi a’zo bo‘lib kelsa <b>+5</b> ball.</p>` : '<p class="small">Qor jangi yakunlandi 🏁</p>'}`;
-  return head('Qor jangi') + `<div class="glass box"><div class="schhead"><div class="label" style="margin:0">❄️ Fakultetlar qor jangi</div><span class="small">⏳ ${warLeft(w.end)}</span></div>
-    <p class="small" style="margin:6px 0 10px">G‘olib — har a’zoga eng ko‘p ball to‘plagan fakultet. Yakshanba 20:00 da aniqlanadi, g‘oliblar profilida ❄️ «Qor chempioni» belgisi paydo bo‘ladi.</p>${rows}</div>
+  return head('Qor jangi') + `<div class="glass box"><div class="schhead"><div class="label" style="margin:0">❄️ Fakultetlar qor jangi</div><span class="small">⛄ qor erigunicha</span></div>
+    <p class="small" style="margin:6px 0 10px">Jang ko‘chada qor erigunicha davom etadi. G‘olib — har a’zoga eng ko‘p ball to‘plagan fakultet: a’zolari profilida ❄️ «Qor chempioni» belgisi paydo bo‘ladi va butun universitetga tabriklanadi.</p>${rows}</div>
     <div class="glass box">${mine}</div>
     <div class="glass box"><div class="label">Jonli lenta</div>${feed}</div>`;
 }
@@ -2233,7 +2234,7 @@ function warInvite() {
   const me = S.war && S.war.me; if (!me) return;
   const tgId = String(uid).replace(/^tg/, '');
   const link = `https://t.me/${BOT_NAME}?start=jang_${tgId}`;
-  const text = `❄️ ${me.team} fakulteti qor jangida ${me.place}-o‘rinda! Yordamga kel — jamoamizga qor ot 👉`;
+  const text = `❄️ Fakultetlar qor jangi! ${me.team} jamoasiga yordamga kel — qor ot 👉`;
   const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
   if (TG && TG.openTelegramLink) TG.openTelegramLink(url); else copyText(text + '\n' + link).then((ok) => toast(ok ? 'Nusxalandi — guruh chatiga yuboring' : 'Nusxalab bo‘lmadi'));
 }
@@ -2307,7 +2308,7 @@ function setSnow() {
 function viewKoproq() {
   const light = document.documentElement.getAttribute('data-theme') === 'light';
   const rows = [
-    ['qorjang', '❄️', 'Qor jangi', 'Fakultetlar musobaqasi · yakshanba 20:00 gacha'],
+    ['qorjang', '❄️', 'Qor jangi', 'Fakultetlar musobaqasi · qor erigunicha'],
     ['kalendar', '📅', 'Kalendar', 'Bayramlar, dam olish kunlari, sessiya'],
     ['karyera', '💼', 'Karyera', 'MUU Career vakansiyalari · mos ish haqida xabar'],
     ['klublar', '🏛', 'Klublar', 'Shaxmat, kitobxonlar va boshqa klublar · +5 ball'],
