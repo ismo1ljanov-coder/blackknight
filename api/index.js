@@ -2223,7 +2223,8 @@ async function route(req) {
       if (team) {
         const used = (await q("SELECT count(*)::int n FROM snow_war WHERE user_id=$1 AND kind='throw' AND (created_at AT TIME ZONE 'Asia/Tashkent')::date = (now() AT TIME ZONE 'Asia/Tashkent')::date", [uid])).rows[0].n;
         const mine = (await q('SELECT coalesce(sum(points),0)::int p FROM snow_war WHERE user_id=$1', [uid])).rows[0].p;
-        me = { team, left: Math.max(0, WAR_DAILY - used), points: mine, place: board.findIndex((b) => b.team === team) + 1 };
+        const rev = (await q("SELECT DISTINCT team FROM snow_war WHERE kind='throw' AND target=$1 AND created_at > now() - interval '3 hours'", [team])).rows.map((r) => r.team);
+        me = { team, left: Math.max(0, WAR_DAILY - used), points: mine, place: board.findIndex((b) => b.team === team) + 1, revenge: rev };
       }
     }
     const feed = (await q(`SELECT w.team, w.kind, w.points, w.target, u.name FROM snow_war w LEFT JOIN users u ON u.id=w.user_id ORDER BY w.id DESC LIMIT 8`)).rows
@@ -2239,8 +2240,9 @@ async function route(req) {
     if (used >= WAR_DAILY) return bad('Bugungi 10 ta qoringiz tugadi. Do‘stlaringizni chaqiring — har biri +3/+5 ball!', 429);
     const target = [...WAR_TEAMS, WAR_OTHER].includes(body.target) && body.target !== team ? body.target : null;
     if (!target) return bad('Qaysi jamoaga otishni tanlang');
-    await q("INSERT INTO snow_war (user_id, team, kind, points, target) VALUES ($1,$2,'throw',1,$3) RETURNING 1 x", [body.uid, team, target]);
-    return json({ ok: true, team, target, left: WAR_DAILY - used - 1 });
+    const revenge = (await q("SELECT 1 x FROM snow_war WHERE kind='throw' AND team=$1 AND target=$2 AND created_at > now() - interval '3 hours' LIMIT 1", [target, team])).rowCount > 0;
+    await q("INSERT INTO snow_war (user_id, team, kind, points, target) VALUES ($1,$2,'throw',$4,$3) RETURNING 1 x", [body.uid, team, target, revenge ? 2 : 1]);
+    return json({ ok: true, team, target, revenge, points: revenge ? 2 : 1, left: WAR_DAILY - used - 1 });
   }
   // ---- dars jadvali: one timetable per (university, group), typed in by students, shared by the whole group
   if (p === '/api/schedule' && m === 'GET') {
@@ -2948,6 +2950,42 @@ async function warJob(to, budgetMs = 0) {
   await q('INSERT INTO selftest (result) VALUES ($1) RETURNING 1 x', [JSON.stringify({ campaign: res })]).catch(() => {});
   return json(res);
 }
+
+async function warNoticeJob() {
+  if (!(await warActive())) return { skip: 'inactive' };
+  if (((await q("SELECT value FROM settings WHERE key='war_notice_on'")).rows[0] || {}).value !== '1') return { skip: 'off' };
+  const hm = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+  if (hm < '08:00' || hm > '22:00') return { skip: 'night' };
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
+  const st = JSON.parse(((await q("SELECT value FROM settings WHERE key='war_notice'")).rows[0] || {}).value || '{}');
+  const out = {}; const started = Date.now();
+  for (const team of [...WAR_TEAMS, WAR_OTHER]) {
+    const s0 = st[team] && st[team].day === day ? st[team] : { day, count: 0, last: (st[team] && st[team].last) || 0 };
+    if (s0.count >= 2) continue;
+    const rows = (await q("SELECT id, team FROM snow_war WHERE kind='throw' AND target=$1 AND id > $2 ORDER BY id", [team, s0.last])).rows;
+    if (rows.length < 5) continue;
+    const by = {}; for (const r of rows) by[r.team] = (by[r.team] || 0) + 1;
+    const [enemy, n] = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
+    s0.last = rows[rows.length - 1].id; s0.count++; st[team] = s0;
+    await q("INSERT INTO settings (key, value) VALUES ('war_notice', $1) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value RETURNING 1 x", [JSON.stringify(st)]);
+    const majors = team === WAR_OTHER ? null : [team];
+    const mem = (await q(`SELECT u.id FROM users u WHERE u.id LIKE 'tg%' AND u.major IS NOT NULL AND u.major <> '' AND ${majors ? 'u.major = ANY($1)' : 'NOT (u.major = ANY($1))'}
+      AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=u.id AND r.kind='war1' AND NOT r.ok)`, [majors || WAR_TEAMS])).rows;
+    const kb = { inline_keyboard: [[{ text: '❄️ Qaytarib otish (×2)', url: `https://t.me/${BOT_USERNAME}?start=jang_0` }]] };
+    let sent = 0;
+    for (const m of mem) {
+      if (Date.now() - started > 40000) break;
+      const payload = { chat_id: m.id.slice(2), parse_mode: 'HTML', reply_markup: kb,
+        text: `💥 <b>${esc(enemy)}</b> jamoangizga (${esc(team)}) <b>${n} ta qor</b> otdi${rows.length > n ? `, boshqalar bilan jami ${rows.length} ta` : ''}!\n\nJim turmang — <b>qasos qori ikki baravar</b>: 3 soat ichida ${esc(enemy)}’ga otilgan har bir qor jamoangizga <b>+2</b> ball beradi ❄️` };
+      let t = await tg('sendMessage', payload).catch(() => null);
+      if (!(t && t.ok) && moved()) t = await tg('sendMessage', payload, OLD_TOKEN).catch(() => null);
+      if (t && t.ok) sent++;
+      await new Promise((z) => setTimeout(z, 50));
+    }
+    out[team] = { enemy, hits: rows.length, sent };
+  }
+  return out;
+}
 // Two targeted nudges (Nov 2026). kind=knight: profile filled but no badge yet. kind=profile: profile not filled.
 // ?to=tg<id> sends a preview to that one person only and logs nothing. Team members are never targeted.
 async function campaignJob(kind, to, budgetMs = 0) {
@@ -3324,7 +3362,7 @@ export default {
         if (!ADMIN_KEY || key !== ADMIN_KEY) return bad('forbidden', 403);
         return await announceEvent(+id, new URL(req.url).searchParams.get('to') || '');
       }
-      if (path === '/tg/campaign-queue') return await campaignQueue();
+      if (path === '/tg/campaign-queue') { const r = await campaignQueue(); await warNoticeJob().catch(() => {}); return r; }
       if (path === '/tg/career') { const c = await careerSync(false).catch((e) => ({ error: String(e) })); const h = await holidayJob().catch((e) => ({ error: String(e) })); const sj = await scheduleJob().catch((e) => ({ error: String(e) })); return json({ career: c, holiday: h, schedule: sj }); }
       if (path.startsWith('/tg/campaign/')) {
         const [, , , key, kind] = path.split('/');
