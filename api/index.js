@@ -2955,13 +2955,15 @@ async function warNoticeJob() {
   if (!(await warActive())) return { skip: 'inactive' };
   if (((await q("SELECT value FROM settings WHERE key='war_notice_on'")).rows[0] || {}).value !== '1') return { skip: 'off' };
   const hm = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
-  if (hm < '08:00' || hm > '22:00') return { skip: 'night' };
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
+  // two fixed slots a day: 12:00 and 20:00 (Tashkent)
+  const slot = hm >= '12:00' && hm < '12:20' ? '12' : hm >= '20:00' && hm < '20:20' ? '20' : null;
+  if (!slot) return { skip: 'not slot' };
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()) + '@' + slot;
   const st = JSON.parse(((await q("SELECT value FROM settings WHERE key='war_notice'")).rows[0] || {}).value || '{}');
   const out = {}; const started = Date.now();
   for (const team of [...WAR_TEAMS, WAR_OTHER]) {
     const s0 = st[team] && st[team].day === day ? st[team] : { day, count: 0, last: (st[team] && st[team].last) || 0 };
-    if (s0.count >= 2) continue;
+    if (s0.count >= 1) continue;
     const rows = (await q("SELECT id, team FROM snow_war WHERE kind='throw' AND target=$1 AND id > $2 ORDER BY id", [team, s0.last])).rows;
     if (rows.length < 5) continue;
     const by = {}; for (const r of rows) by[r.team] = (by[r.team] || 0) + 1;
