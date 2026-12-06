@@ -2214,6 +2214,22 @@ async function route(req) {
     return json({ volunteers: r.rows.map((v) => ({ ...v, level: vlevel(v.hours).level })) });
   }
 
+  // ---- imkoniyatlar
+  if (p === '/api/opps' && m === 'GET') {
+    const cat = url.searchParams.get('cat');
+    const rows = (await q(`SELECT source, msg_id, text, posted_at, cats, to_char(deadline,'YYYY-MM-DD') AS deadline FROM opps
+      WHERE (deadline IS NULL OR deadline >= (now() AT TIME ZONE 'Asia/Tashkent')::date) AND coalesce(posted_at, fetched_at) > now() - interval '60 days'
+        AND ($1::text IS NULL OR $1 = ANY(cats)) ORDER BY coalesce(posted_at, fetched_at) DESC LIMIT 60`, [OPP_CATS[cat] ? cat : null])).rows;
+    const counts = Object.fromEntries((await q(`SELECT c, count(*)::int n FROM opps, unnest(cats) c WHERE (deadline IS NULL OR deadline >= (now() AT TIME ZONE 'Asia/Tashkent')::date) AND coalesce(posted_at, fetched_at) > now() - interval '60 days' GROUP BY c`)).rows.map((r) => [r.c, r.n]));
+    const subs = validUid(uid) ? (((await q('SELECT cats FROM opp_subs WHERE user_id=$1', [uid])).rows[0] || {}).cats || []) : [];
+    return json({ items: rows, counts, subs, labels: OPP_LABEL });
+  }
+  if (p === '/api/opps/subs' && m === 'POST') {
+    if (!validUid(body.uid) || !(await userExists(body.uid))) return bad('Avval profilni to‘ldiring', 401);
+    const cats = (Array.isArray(body.cats) ? body.cats : []).filter((c) => OPP_CATS[c]);
+    await q('INSERT INTO opp_subs (user_id, cats, updated_at) VALUES ($1,$2,now()) ON CONFLICT (user_id) DO UPDATE SET cats=$2, updated_at=now() RETURNING 1 x', [body.uid, cats]);
+    return json({ ok: true, cats });
+  }
   // ---- faculty snow war
   if (p === '/api/snowwar' && m === 'GET') {
     const end = await warEnd(); const board = await warBoard();
@@ -2840,6 +2856,83 @@ async function remindJob() {
   return json(res);
 }
 
+// ---- Imkoniyatlar: open opportunity channels, sorted into sections (Dec 2026).
+// Each post keeps its source and a link back to the original; nothing is passed off as ours.
+const OPP_SOURCES = ['joinyouthuz', 'ACCELS', 'top_scholar', 'ielts_cloud'];
+const OPP_CATS = {
+  volontyor: /volont|volunteer|волонт|ko[‘'`ʻ]?ngilli/i,
+  grant: /grant|scholarship|stipend|fellowship|fully[ -]funded|стипенд|грант|imtiyoz|chegirma|bepul o[‘'`ʻ]?qish|tuition/i,
+  tanlov: /tanlov|olimpiad|competition|contest|hackathon|xakaton|challenge|award|konkurs|конкурс|олимпиад|chempionat/i,
+  amaliyot: /internship|amaliyot|stajirov|стажир|vacanc|vakans|job opportunit|ish o[‘'`ʻ]?rni|trainee/i,
+  almashinuv: /exchange|summer school|winter school|yozgi maktab|qishki maktab|forum|conference|konferens|almashinuv|study abroad|xorijda o[‘'`ʻ]?qish|форум|обмен/i,
+  tadbir: /tadbir|event|webinar|vebinar|seminar|master[ -]?class|meetup|uchrashuv|мероприят|вебинар/i,
+};
+const OPP_LABEL = { volontyor: '🤝 Volontyorlik', grant: '🎓 Grant va stipendiya', tanlov: '🏆 Tanlov', amaliyot: '💼 Amaliyot', almashinuv: '🌍 Forum va almashinuv', tadbir: '📅 Tadbir' };
+const oppCats = (t) => Object.keys(OPP_CATS).filter((k) => OPP_CATS[k].test(t));
+const MONTHS = { jan: 1, yan: 1, янв: 1, feb: 2, fev: 2, фев: 2, mar: 3, мар: 3, apr: 4, апр: 4, may: 5, мая: 5, май: 5, jun: 6, iyun: 6, июн: 6, jul: 7, iyul: 7, июл: 7, aug: 8, avg: 8, авг: 8, sep: 9, сен: 9, oct: 10, okt: 10, окт: 10, nov: 11, ноя: 11, dec: 12, dek: 12, дек: 12 };
+function monthOf(w) { w = (w || '').toLowerCase(); for (const k of Object.keys(MONTHS)) if (w.startsWith(k)) return MONTHS[k]; return 0; }
+function oppDeadline(text, postedAt) {
+  const m = text.match(/(deadline|muddat|oxirgi kun|qabul|ariza|до|срок|until|apply by|due)[^\n]{0,70}/i);
+  if (!m) return null;
+  const s = m[0]; const base = postedAt ? new Date(postedAt) : new Date();
+  let y, mo, d, r;
+  if ((r = s.match(/(\d{1,2})[./](\d{1,2})[./](\d{2,4})/))) { d = +r[1]; mo = +r[2]; y = +r[3] < 100 ? 2000 + +r[3] : +r[3]; }
+  else if ((r = s.match(/([A-Za-zА-Яа-яʻ‘']{3,})\.?\s+(\d{1,2})(?!\d)(?:st|nd|rd|th)?,?\s*(\d{4})?/)) && monthOf(r[1])) { mo = monthOf(r[1]); d = +r[2]; y = r[3] ? +r[3] : 0; }
+  else if ((r = s.match(/(\d{1,2})(?:-|\s)([A-Za-zА-Яа-яʻ‘']{3,})\s*(\d{4})?/)) && monthOf(r[2])) { d = +r[1]; mo = monthOf(r[2]); y = r[3] ? +r[3] : 0; }
+  else return null;
+  if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return null;
+  if (!y) { y = base.getUTCFullYear(); if (new Date(Date.UTC(y, mo - 1, d)) < base) y++; }
+  if (y < 2020 || y > 2035) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+function parseOppChannel(html, ch) {
+  const out = []; const parts = html.split(new RegExp(`data-post="${ch}/`, 'i'));
+  for (let i = 1; i < parts.length; i++) {
+    const c = parts[i], id = parseInt(c, 10); if (!id) continue;
+    const tm = c.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/); if (!tm) continue;
+    const text = tgDecode(tm[1]).trim(); if (text.length < 60) continue;
+    const cats = oppCats(text); if (!cats.length) continue;
+    const dt = (c.match(/<time datetime="([^"]+)"/) || [])[1] || null; const posted = dt && !isNaN(Date.parse(dt)) ? dt : null;
+    out.push({ id, text: text.slice(0, 4000), posted_at: posted, cats, deadline: oppDeadline(text, posted) });
+  }
+  return out;
+}
+async function oppSync() {
+  const res = { fetched: 0, sent: 0 };
+  for (const ch of OPP_SOURCES) {
+    const r = await fetch(`https://t.me/s/${ch}`, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; UniVoiceBot/1.0)' } }).catch(() => null);
+    if (!r || !r.ok) { res[ch] = r ? 'http ' + r.status : 'network'; continue; }
+    const posts = parseOppChannel(await r.text(), ch); res[ch] = posts.length; res.fetched += posts.length;
+    if (!posts.length) continue;
+    const first = !(await q('SELECT 1 x FROM opps WHERE source=$1 LIMIT 1', [ch])).rowCount;
+    await q(`INSERT INTO opps (source, msg_id, text, posted_at, cats, deadline, notified)
+      SELECT $2, x.id, x.text, x.posted_at, coalesce(ARRAY(SELECT json_array_elements_text(x.cats)), '{}'), x.deadline::date, ($3::bool OR coalesce(x.posted_at < now() - interval '24 hours', false))
+      FROM json_to_recordset($1::json) AS x(id int, text text, posted_at timestamptz, cats json, deadline text)
+      ON CONFLICT (source, msg_id) DO UPDATE SET text=EXCLUDED.text, cats=EXCLUDED.cats, deadline=EXCLUDED.deadline, fetched_at=now() RETURNING 1 x`,
+    [JSON.stringify(posts), ch, first]);
+  }
+  const h = +new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date());
+  if (h < 9 || h >= 21) return res;
+  const fresh = (await q('SELECT source, msg_id, text, cats, deadline FROM opps WHERE NOT notified ORDER BY posted_at NULLS LAST LIMIT 6')).rows;
+  const t0 = Date.now();
+  for (const o of fresh) {
+    await q('UPDATE opps SET notified=true WHERE source=$1 AND msg_id=$2 RETURNING 1 x', [o.source, o.msg_id]);
+    if (o.deadline && new Date(o.deadline) < new Date()) continue;
+    const subs = (await q('SELECT user_id FROM opp_subs WHERE cats && $1::text[]', [o.cats])).rows;
+    const body = o.text.length > 700 ? o.text.slice(0, 700).replace(/\s+\S*$/, '') + '…' : o.text;
+    const text = `${OPP_LABEL[o.cats[0]] || '🌟 Imkoniyat'} · <b>yangi imkoniyat</b>${o.deadline ? `\n⏳ Muddat: <b>${o.deadline.toISOString ? o.deadline.toISOString().slice(0, 10) : o.deadline}</b>` : ''}\n\n${esc(body)}\n\n<i>Manba: @${esc(o.source)}</i>`;
+    const kb = { inline_keyboard: [[{ text: '🔗 Batafsil (asl post)', url: `https://t.me/${o.source}/${o.msg_id}` }]] };
+    if (WEBAPP_URL) kb.inline_keyboard.push([{ text: '🌟 Barcha imkoniyatlar', web_app: { url: WEBAPP_URL.replace(/[?#].*$/, '') + '?open=imkon' } }]);
+    for (const s of subs) {
+      if (Date.now() - t0 > 35000) break;
+      const t = await tg('sendMessage', { chat_id: s.user_id.slice(2), parse_mode: 'HTML', text, reply_markup: kb, disable_web_page_preview: true }).catch(() => null);
+      if (t && t.ok) res.sent++;
+      await new Promise((z) => setTimeout(z, 50));
+    }
+  }
+  return res;
+}
+
 // ---- Faculty snow war (Dec 5–6 2026). Team = the student's major; the six big majors play,
 // everyone else is «Boshqa yo‘nalishlar». 10 throws a day; a friend brought in by link: +3, a brand-new member: +5.
 const WAR_TEAMS = ['ELT', 'IT', 'Business Administration', 'Accounting & Finance', 'Business Management', 'Tourism Management'];
@@ -3366,7 +3459,7 @@ export default {
         return await announceEvent(+id, new URL(req.url).searchParams.get('to') || '');
       }
       if (path === '/tg/campaign-queue') { const r = await campaignQueue(); await warNoticeJob().catch(() => {}); return r; }
-      if (path === '/tg/career') { const c = await careerSync(false).catch((e) => ({ error: String(e) })); const h = await holidayJob().catch((e) => ({ error: String(e) })); const sj = await scheduleJob().catch((e) => ({ error: String(e) })); return json({ career: c, holiday: h, schedule: sj }); }
+      if (path === '/tg/career') { const c = await careerSync(false).catch((e) => ({ error: String(e) })); const h = await holidayJob().catch((e) => ({ error: String(e) })); const sj = await scheduleJob().catch((e) => ({ error: String(e) })); const op = await oppSync().catch((e) => ({ error: String(e) })); return json({ career: c, holiday: h, schedule: sj, opps: op }); }
       if (path.startsWith('/tg/campaign/')) {
         const [, , , key, kind] = path.split('/');
         if (!ADMIN_KEY || key !== ADMIN_KEY) return bad('forbidden', 403);
