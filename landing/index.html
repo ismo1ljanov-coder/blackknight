@@ -469,7 +469,8 @@ body.winter nav::before{content:'';position:absolute;left:10px;right:10px;top:-6
 .wn{width:22px;text-align:center;color:var(--muted)}.wt{width:38%;display:flex;flex-direction:column;font-weight:600;font-size:14px}.wt i{font-style:normal;font-weight:400;font-size:11px;color:var(--muted)}
 .wb{flex:1;height:8px;border-radius:4px;background:rgba(var(--wh),.08);overflow:hidden}.wb span{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3fe3f2,#9a6bff);transition:width .5s}.wa{width:36px;text-align:right}
 .wshot{margin-left:6px;padding:6px 10px;border-radius:999px;border:1px solid rgba(63,227,242,.5);background:rgba(63,227,242,.12);color:var(--fg);font:inherit;font-size:12px;white-space:nowrap}.wshot0{width:52px}.wshot.rev{border-color:rgba(255,120,90,.8);background:rgba(255,120,90,.18)}
-.wleft{font-size:14px;margin:0}.ochips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;flex-wrap:nowrap}.ochip{flex:none;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--fg);font:inherit;font-size:13px}
+.wleft{font-size:14px;margin:0}.tseg{display:flex;gap:6px;padding:4px;margin:0 0 12px;border-radius:16px;background:var(--glass);border:1px solid var(--line)}.tseg button{flex:1;padding:10px 6px;border-radius:12px;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600}.tseg button.on{background:linear-gradient(135deg,#3fe3f2,#9a6bff);color:#0b0b14}
+.ochips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;flex-wrap:nowrap}.ochip{flex:none;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--fg);font:inherit;font-size:13px}
 .ochip.on{background:linear-gradient(135deg,#3fe3f2,#9a6bff);color:#0b0b14;border-color:transparent;font-weight:600}.ochip i{font-style:normal;opacity:.7;font-size:11px}
 .otop{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.obadge{font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(63,227,242,.12);color:#8ff0f8}.odl{font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(255,120,90,.16);color:#ffb39f}
 .otext{font-size:14px;line-height:1.5;word-break:break-word}.olink{background:none;border:0;color:#6fa3ff;font:inherit;font-size:13px;padding:6px 0}.ofoot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px}.ofoot .btn{padding:7px 14px;font-size:13px;text-decoration:none}
@@ -550,7 +551,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-06.1';
+const BUILD = '2026-12-06.2';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -956,6 +957,8 @@ async function problemSheet(id) {
 }
 
 function viewTadbirlar() {
+  const seg = `<div class="tseg"><button class="${S.tadSeg !== 'imkon' ? 'on' : ''}" data-tadseg="uni">🎓 Universitetda</button><button class="${S.tadSeg === 'imkon' ? 'on' : ''}" data-tadseg="imkon">🌟 Imkoniyatlar</button></div>`;
+  if (S.tadSeg === 'imkon') return head('Tadbirlar') + seg + imkonBody();
   const evs = S.events;
   const addBtn = S.leader ? '<button class="iconbtn" data-act="newevent" aria-label="Tadbir qo‘shish"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>' : '';
   let body;
@@ -992,7 +995,7 @@ function viewTadbirlar() {
       </button>`;
     }).join('')}</div>`;
   }
-  return head('Tadbirlar', addBtn) + offlineNote() + body;
+  return head('Tadbirlar', addBtn) + seg + offlineNote() + body;
 }
 const evPic = (e) => (e.cover_v ? `${API}/api/events/cover/${e.id}?v=${e.cover_v}` : e.club && e.club.cover_v ? clubCover(e.club.id, e.club.cover_v) : null);
 function evLeft(iso) {
@@ -2205,10 +2208,11 @@ S.opp = undefined; S.oppCat = '';
 const OPP_ORDER = ['grant', 'volontyor', 'tanlov', 'almashinuv', 'amaliyot', 'tadbir'];
 async function loadOpps() { try { S.opp = await api(`/api/opps?${S.oppCat ? 'cat=' + S.oppCat + '&' : ''}${TG_ID ? 'uid=' + encodeURIComponent(uid) : ''}`); } catch (e) { if (S.opp === undefined) S.opp = null; } }
 function oppDays(d) { const n = Math.ceil((new Date(d + 'T23:59:59+05:00') - Date.now()) / 86400000); return n <= 0 ? 'bugun oxirgi kun' : n === 1 ? 'ertaga tugaydi' : `${n} kun qoldi`; }
-function viewImkon() {
+function viewImkon() { return head('Imkoniyatlar') + imkonBody(); }
+function imkonBody() {
   const o = S.opp;
-  if (o === undefined) return head('Imkoniyatlar') + '<div class="skeleton" style="height:300px"></div>';
-  if (!o) return head('Imkoniyatlar') + '<div class="glass box"><p class="small">Yuklab bo‘lmadi. Qayta urinib ko‘ring.</p></div>';
+  if (o === undefined) return '<div class="skeleton" style="height:300px"></div>';
+  if (!o) return '<div class="glass box"><p class="small">Yuklab bo‘lmadi. Qayta urinib ko‘ring.</p></div>';
   const L = o.labels || {}; const total = Object.values(o.counts || {}).reduce((a, b) => a + b, 0);
   const chips = `<div class="ochips"><button class="ochip${!S.oppCat ? ' on' : ''}" data-oppcat="">Hammasi</button>${OPP_ORDER.map((c) => `<button class="ochip${S.oppCat === c ? ' on' : ''}" data-oppcat="${c}">${L[c]}${o.counts[c] ? ` <i>${o.counts[c]}</i>` : ''}</button>`).join('')}</div>`;
   const subs = TG_ID ? `<div class="glass box"><div class="label">🔔 Yangi e’lonlarni botga yuborish</div><p class="small" style="margin:0 0 8px">Qaysi yo‘nalishlar sizga kerak? Belgilang, yangi e’lon chiqishi bilan bot yuboradi.</p><div class="ochips">${OPP_ORDER.map((c) => `<button class="ochip${o.subs.includes(c) ? ' on' : ''}" data-oppsub="${c}">${o.subs.includes(c) ? '✓ ' : ''}${L[c]}</button>`).join('')}</div></div>` : '';
@@ -2218,7 +2222,7 @@ function viewImkon() {
       <div class="otext">${body}</div>${long && S.oppOpen !== i ? `<button class="olink" data-oppmore="${i}">Davomini o‘qish</button>` : ''}
       <div class="ofoot"><span class="small">Manba: @${esc(it.source)}${it.posted_at ? ' · ' + ago(it.posted_at) : ''}</span><button class="btn" data-opplink="https://t.me/${esc(it.source)}/${it.msg_id}">Batafsil ↗</button></div></div>`;
   }).join('') || '<div class="glass box"><p class="small">Bu yo‘nalishda hozircha ochiq e’lon yo‘q. Obuna bo‘lib qo‘ying — chiqishi bilan xabar beramiz.</p></div>';
-  return head('Imkoniyatlar') + `<p class="small" style="padding:0 4px;margin:0 0 8px">Grantlar, volontyorlik, tanlovlar va forumlar — ochiq kanallardan har 15 daqiqada yig‘iladi, muddati o‘tganlari yashiriladi. ${total} ta ochiq e’lon.</p>${chips}${subs}${cards}`;
+  return `<p class="small" style="padding:0 4px;margin:0 0 8px">Grantlar, volontyorlik, tanlovlar va forumlar — ochiq kanallardan har 15 daqiqada yig‘iladi, muddati o‘tganlari yashiriladi. ${total} ta ochiq e’lon.</p>${chips}${subs}${cards}`;
 }
 async function oppSub(cat) {
   if (!needProfile(null)) return;
@@ -2339,7 +2343,6 @@ function setSnow() {
 function viewKoproq() {
   const light = document.documentElement.getAttribute('data-theme') === 'light';
   const rows = [
-    ['imkon', '🌟', 'Imkoniyatlar', 'Grant, volontyorlik, tanlov, forum'],
     ['qorjang', '❄️', 'Qor jangi', 'Fakultetlar musobaqasi · qor erigunicha'],
     ['kalendar', '📅', 'Kalendar', 'Bayramlar, dam olish kunlari, sessiya'],
     ['karyera', '💼', 'Karyera', 'MUU Career vakansiyalari · mos ish haqida xabar'],
@@ -2962,6 +2965,7 @@ document.addEventListener('click', async (e) => {
   if (d.act === 'warthrow') return warThrow(t);
   if (d.act === 'warinvite') return warInvite();
   if (d.oppcat !== undefined) { S.oppCat = d.oppcat; S.oppOpen = null; S.opp = undefined; render(); loadOpps().then(render); return; }
+  if (d.tadseg) { S.tadSeg = d.tadseg; render(); if (d.tadseg === 'imkon') { if (S.opp === undefined) loadOpps().then(render); } else if (S.events === null) loadEvents().then(render); return; }
   if (d.oppsub) return oppSub(d.oppsub);
   if (d.opplink) { if (TG && TG.openTelegramLink) TG.openTelegramLink(d.opplink); else window.open(d.opplink, '_blank'); return; }
   if (d.oppmore !== undefined) { S.oppOpen = +d.oppmore; render(); return; }
@@ -3029,7 +3033,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('.scri
 
 async function refresh() {
   if (S.tab === 'ovoz') await Promise.all([loadProblems(), loadStats(), loadEvents()]);
-  else if (S.tab === 'tadbirlar') await loadEvents();
+  else if (S.tab === 'tadbirlar') await (S.tadSeg === 'imkon' ? loadOpps() : loadEvents());
   else if (S.tab === 'odamlar') await loadPeople();
   else if (S.tab === 'market') await loadMarket();
   else if (S.tab === 'jamoa') await Promise.all([loadTeamData(), loadMe(), checkAdmin()]);
@@ -3072,7 +3076,7 @@ const boot = async () => {
     if (c && !c.joined && sp) { try { await api(`/api/clubs/${c.id}/join`, { method: 'POST', body: { uid } }); toast(`${c.name} klubiga qo‘shildingiz`); await loadClubs(); render(); } catch (e) {} }
     clubSheet(clubLinkId);
   }
-  else if (want === 'imkon' || sp === 'imkon') { S.tab = 'imkon'; render(); await loadOpps(); render(); }
+  else if (want === 'imkon' || sp === 'imkon') { S.tab = 'tadbirlar'; S.tadSeg = 'imkon'; render(); await loadOpps(); render(); }
   else if (want === 'qorjang' || sp === 'qorjang') { S.tab = 'qorjang'; render(); await loadWar(); render(); }
   else if (want === 'kalendar' || sp === 'kalendar') { S.tab = 'kalendar'; render(); await loadSchedule(); render(); }
   else if (want === 'post') { S.tab = 'ovoz'; render(); if (needProfile(() => newProblemSheet())) newProblemSheet(); }
