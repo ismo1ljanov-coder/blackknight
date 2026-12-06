@@ -3103,11 +3103,13 @@ async function warFinalJob(to, budgetMs = 0) {
         ORDER BY u.last_seen DESC NULLS LAST`, [tag])).rows;
   const res = { kind: 'warfinal', preview: !!to, targets: rows.length, sent: 0, failed: 0, stopped: null }, started = Date.now();
   const top = board.slice(0, 3).map((b, i) => `${['🥇', '🥈', '🥉'][i]} ${esc(b.team)} — ${b.avg.toFixed(1)}`).join('\n');
+  const played = Object.fromEntries((await q('SELECT team, count(DISTINCT user_id)::int n FROM snow_war WHERE points > 0 GROUP BY team')).rows.map((r) => [r.team, r.n]));
   for (const r of rows) {
     if (budgetMs && Date.now() - started > budgetMs) { res.stopped = 'time'; break; }
     const id = r.user_id.slice(2), nm = r.name ? callName(r.name) : '', team = warTeam(r.major);
     const place = team ? board.findIndex((b) => b.team === team) + 1 : 0;
-    const text = `⛄ <b>Qor erishni boshladi${nm ? ', ' + esc(nm) : ''}!</b>\n\nVa’da — va’da: jang qor erigunicha edi. Shuning uchun <b>1-raund ertaga, dushanba soat 20:00 da yakunlanadi</b> ⏳\n\n<b>Hozirgi jadval</b> (har a’zoga ball):\n${top}${team && place > 3 ? `\n…\n${place}. ${esc(team)} — sizning jamoangiz` : ''}\n\nSo‘nggi kun: 10 ta qoringizni oting, do‘stlaringizni chaqiring — natijani hali o‘zgartirsa bo‘ladi! 💪\n\n❄️ <b>Qor yana yog‘sa — 2-raund boshlanadi.</b> Har raund g‘olibi «Qish kubogi» jadvaliga ochko oladi, qish oxirida kubok egasi aniqlanadi 🏆`;
+    const tb = team ? board.find((b) => b.team === team) : null; const idle = tb ? Math.max(0, tb.members - (played[team] || 0)) : 0;
+    const text = `⛄ <b>Qor erishni boshladi${nm ? ', ' + esc(nm) : ''}!</b>\n\nVa’da — va’da: jang qor erigunicha edi. Shuning uchun <b>1-raund ertaga, dushanba soat 20:00 da yakunlanadi</b> ⏳\n\n<b>Hozirgi jadval</b>\n<i>(jamoa ballari ÷ jamoadagi a’zolar soni)</i>\n${top}${team && place > 3 ? `\n…\n${place}. ${esc(team)} — sizning jamoangiz` : ''}${idle >= 3 ? `\n\n📣 Jamoangizda <b>${idle} kishi</b> hali bitta ham qor otmadi. Ular ham o‘ynasa, jamoangiz yuqoriga chiqadi — chaqiring!` : ''}\n\nSo‘nggi kun: 10 ta qoringizni oting, do‘stlaringizni chaqiring — natijani hali o‘zgartirsa bo‘ladi! 💪\n\n❄️ <b>Qor yana yog‘sa — 2-raund boshlanadi.</b> Har raund g‘olibi «Qish kubogi» jadvaliga ochko oladi, qish oxirida kubok egasi aniqlanadi 🏆`;
     const kb = { inline_keyboard: [[{ text: '❄️ So‘nggi qorlarni otish', url: `https://t.me/${BOT_USERNAME}?start=jang_0` }]] };
     if (team) kb.inline_keyboard.push([{ text: '📣 Do‘stlarni yordamga chaqirish', url: warInviteUrl(id, team, place) }]);
     const payload = { chat_id: id, parse_mode: 'HTML', text, reply_markup: kb, disable_web_page_preview: true };
