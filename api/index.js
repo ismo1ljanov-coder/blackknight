@@ -760,8 +760,9 @@ async function tgWebhook(req) {
       await tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', reply_markup: kb,
         text: `❄️ <b>Fakultetlar qor jangi!</b>\n\n${iv ? `<b>${esc(callName(iv.name))}</b> seni yordamga chaqirdi.\n\n` : ''}Har bir talaba o‘z yo‘nalishi uchun o‘ynaydi: kuniga 10 ta qor otasan, do‘stlaringni chaqirsang — yana ko‘proq ball.\n\nJang ko‘chada qor erigunicha davom etadi ⛄\n\n${existed ? 'Tugmani bosib, jamoangga qor ot 👇' : 'Avval profilingda yo‘nalishingni tanla — jamoang shunga qarab belgilanadi 👇'}` });
       if (iv && warTeam(iv.major)) {
-        const pts = existed ? 3 : 5;
-        const team = await warAward(inviter, existed ? 'friend' : 'invite', pts, `${inviter}>${me}`);
+        const today = (await q("SELECT count(*)::int n FROM snow_war WHERE user_id=$1 AND kind='invite' AND points > 0 AND created_at > now() - interval '24 hours'", [inviter])).rows[0].n;
+        const pts = existed ? 3 : (today >= 2 ? 0 : 5);
+        const team = pts ? await warAward(inviter, existed ? 'friend' : 'invite', pts, `${inviter}>${me}`) : null;
         if (team) {
           const note = { chat_id: jm[1], parse_mode: 'HTML', text: `🎯 ${esc(myName)} chaqiruvingiz bilan ${existed ? 'qor jangiga qo‘shildi' : 'UniVoice’ga keldi'}! <b>${esc(team)} +${pts}</b> ❄️` };
           const r1 = await tg('sendMessage', note).catch(() => null);
@@ -2239,7 +2240,9 @@ async function route(req) {
       if (team) {
         const used = (await q("SELECT count(*)::int n FROM snow_war WHERE user_id=$1 AND kind='throw' AND (created_at AT TIME ZONE 'Asia/Tashkent')::date = (now() AT TIME ZONE 'Asia/Tashkent')::date", [uid])).rows[0].n;
         const mine = (await q('SELECT coalesce(sum(points),0)::int p FROM snow_war WHERE user_id=$1', [uid])).rows[0].p;
-        const rev = (await q("SELECT DISTINCT team FROM snow_war WHERE kind='throw' AND target=$1 AND created_at > now() - interval '3 hours'", [team])).rows.map((r) => r.team);
+        const rev = (await q(`SELECT a.team FROM (SELECT team, count(*) n FROM snow_war WHERE kind='throw' AND target=$1 AND points > 0 AND created_at > now() - interval '3 hours' GROUP BY team) a
+          LEFT JOIN (SELECT target, count(*) n FROM snow_war WHERE kind='throw' AND team=$1 AND points = 2 AND created_at > now() - interval '3 hours' GROUP BY target) b ON b.target=a.team
+          WHERE a.n > coalesce(b.n, 0)`, [team])).rows.map((r) => r.team);
         me = { team, left: Math.max(0, WAR_DAILY - used), points: mine, place: board.findIndex((b) => b.team === team) + 1, revenge: rev };
       }
     }
@@ -2252,11 +2255,14 @@ async function route(req) {
     if (!(await warActive())) return bad('Qor jangi yakunlangan');
     const u = (await q('SELECT major FROM users WHERE id=$1', [body.uid])).rows[0]; const team = warTeam(u && u.major);
     if (!team) return bad('Profilda yo‘nalishingizni tanlang — jamoangiz shunga qarab belgilanadi');
+    if ((await warBanned()).includes(body.uid)) return bad('Bu akkaunt qor jangidan chetlatilgan', 403);
     const used = (await q("SELECT count(*)::int n FROM snow_war WHERE user_id=$1 AND kind='throw' AND (created_at AT TIME ZONE 'Asia/Tashkent')::date = (now() AT TIME ZONE 'Asia/Tashkent')::date", [body.uid])).rows[0].n;
     if (used >= WAR_DAILY) return bad('Bugungi 10 ta qoringiz tugadi. Do‘stlaringizni chaqiring — har biri +3/+5 ball!', 429);
     const target = [...WAR_TEAMS, WAR_OTHER].includes(body.target) && body.target !== team ? body.target : null;
     if (!target) return bad('Qaysi jamoaga otishni tanlang');
-    const revenge = (await q("SELECT 1 x FROM snow_war WHERE kind='throw' AND team=$1 AND target=$2 AND created_at > now() - interval '3 hours' LIMIT 1", [target, team])).rowCount > 0;
+    const rv = (await q(`SELECT (SELECT count(*) FROM snow_war WHERE kind='throw' AND team=$1 AND target=$2 AND points > 0 AND created_at > now() - interval '3 hours')::int got,
+      (SELECT count(*) FROM snow_war WHERE kind='throw' AND team=$2 AND target=$1 AND points = 2 AND created_at > now() - interval '3 hours')::int back`, [target, team])).rows[0];
+    const revenge = rv.got > rv.back;
     await q("INSERT INTO snow_war (user_id, team, kind, points, target) VALUES ($1,$2,'throw',$4,$3) RETURNING 1 x", [body.uid, team, target, revenge ? 2 : 1]);
     return json({ ok: true, team, target, revenge, points: revenge ? 2 : 1, left: WAR_DAILY - used - 1 });
   }
@@ -2945,6 +2951,7 @@ async function warEnd() {
   const r = (await q("SELECT value FROM settings WHERE key='snowwar_end'")).rows[0];
   warEndCache = { v: r ? new Date(r.value) : null, at: Date.now() }; return warEndCache.v;
 }
+async function warBanned() { try { return JSON.parse(((await q("SELECT value FROM settings WHERE key='war_banned'")).rows[0] || {}).value || '[]'); } catch (e) { return []; } }
 async function warActive() { const e = await warEnd(); return !!e && Date.now() < e.getTime(); }
 async function warAward(userId, kind, points, ref) {
   if (!(await warActive())) return null;
@@ -2956,7 +2963,7 @@ async function warAward(userId, kind, points, ref) {
 async function warBoard() {
   const pts = Object.fromEntries((await q('SELECT team, sum(points)::int p FROM snow_war GROUP BY team')).rows.map((r) => [r.team, r.p]));
   const hits = Object.fromEntries((await q('SELECT target, count(*)::int n FROM snow_war WHERE target IS NOT NULL GROUP BY target')).rows.map((r) => [r.target, r.n]));
-  const mem = {}; for (const r of (await q("SELECT major, count(*)::int n FROM users WHERE major IS NOT NULL AND major <> '' GROUP BY major")).rows) { const t = warTeam(r.major); mem[t] = (mem[t] || 0) + r.n; }
+  const mem = {}; for (const r of (await q("SELECT major, count(*)::int n FROM users WHERE major IS NOT NULL AND major <> '' AND NOT (id = ANY($1)) GROUP BY major", [await warBanned()])).rows) { const t = warTeam(r.major); mem[t] = (mem[t] || 0) + r.n; }
   return [...WAR_TEAMS, WAR_OTHER].map((t) => ({ team: t, members: mem[t] || 0, points: pts[t] || 0, hits: hits[t] || 0, avg: mem[t] ? Math.round((pts[t] || 0) / mem[t] * 10) / 10 : 0 }))
     .sort((a, b) => b.avg - a.avg || b.points - a.points);
 }
