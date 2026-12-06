@@ -3082,12 +3082,44 @@ async function warNoticeJob() {
   }
   return out;
 }
+
+// Round-1 final call: «snow is melting — the war ends Monday 20:00; another snowfall starts round 2».
+async function warFinalJob(to, budgetMs = 0) {
+  const tag = 'warfinal1';
+  const board = await warBoard();
+  const rows = to ? (await q("SELECT $1::text user_id, (SELECT name FROM users WHERE id=$1) name, (SELECT major FROM users WHERE id=$1) major", [to])).rows
+    : (await q(`SELECT a.user_id, u.name, u.major FROM (SELECT user_id FROM bot_starts UNION SELECT id FROM users WHERE id LIKE 'tg%') a
+        LEFT JOIN users u ON u.id=a.user_id
+        WHERE a.user_id LIKE 'tg%' AND a.user_id NOT LIKE 'tg99000000%'
+          AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=a.user_id AND r.kind=$1)
+          AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=a.user_id AND r.kind IN ('snow1','war1') AND NOT r.ok)
+        ORDER BY u.last_seen DESC NULLS LAST`, [tag])).rows;
+  const res = { kind: 'warfinal', preview: !!to, targets: rows.length, sent: 0, failed: 0, stopped: null }, started = Date.now();
+  const top = board.slice(0, 3).map((b, i) => `${['🥇', '🥈', '🥉'][i]} ${esc(b.team)} — ${b.avg.toFixed(1)}`).join('\n');
+  for (const r of rows) {
+    if (budgetMs && Date.now() - started > budgetMs) { res.stopped = 'time'; break; }
+    const id = r.user_id.slice(2), nm = r.name ? callName(r.name) : '', team = warTeam(r.major);
+    const place = team ? board.findIndex((b) => b.team === team) + 1 : 0;
+    const text = `⛄ <b>Qor erishni boshladi${nm ? ', ' + esc(nm) : ''}!</b>\n\nVa’da — va’da: jang qor erigunicha edi. Shuning uchun <b>1-raund ertaga, dushanba soat 20:00 da yakunlanadi</b> ⏳\n\n<b>Hozirgi jadval</b> (har a’zoga ball):\n${top}${team && place > 3 ? `\n…\n${place}. ${esc(team)} — sizning jamoangiz` : ''}\n\nSo‘nggi kun: 10 ta qoringizni oting, do‘stlaringizni chaqiring — natijani hali o‘zgartirsa bo‘ladi! 💪\n\n❄️ <b>Qor yana yog‘sa — 2-raund boshlanadi.</b> Har raund g‘olibi «Qish kubogi» jadvaliga ochko oladi, qish oxirida kubok egasi aniqlanadi 🏆`;
+    const kb = { inline_keyboard: [[{ text: '❄️ So‘nggi qorlarni otish', url: `https://t.me/${BOT_USERNAME}?start=jang_0` }]] };
+    if (team) kb.inline_keyboard.push([{ text: '📣 Do‘stlarni yordamga chaqirish', url: warInviteUrl(id, team, place) }]);
+    const payload = { chat_id: id, parse_mode: 'HTML', text, reply_markup: kb, disable_web_page_preview: true };
+    let t = await tg('sendMessage', payload).catch(() => null);
+    if (!(t && t.ok) && moved()) t = await tg('sendMessage', payload, OLD_TOKEN).catch(() => null);
+    const ok = !!(t && t.ok); res[ok ? 'sent' : 'failed']++;
+    if (!to) await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, tag, ok]);
+    await new Promise((z) => setTimeout(z, 50));
+  }
+  await q('INSERT INTO selftest (result) VALUES ($1) RETURNING 1 x', [JSON.stringify({ campaign: res })]).catch(() => {});
+  return json(res);
+}
 // Two targeted nudges (Nov 2026). kind=knight: profile filled but no badge yet. kind=profile: profile not filled.
 // ?to=tg<id> sends a preview to that one person only and logs nothing. Team members are never targeted.
 async function campaignJob(kind, to, budgetMs = 0) {
   const left = Math.max(0, KNIGHT_LIMIT - (await q('SELECT count(*)::int n FROM users WHERE knight_no IS NOT NULL')).rows[0].n);
   if (kind === 'snow') return snowJob(to, budgetMs);
   if (kind === 'war') return warJob(to, budgetMs);
+  if (kind === 'warfinal') return warFinalJob(to, budgetMs);
   const tag = { knight: 'cmp_knight1', profile: 'cmp_profile1', vacsorry: 'cmp_vacsorry1' }[kind];
   if (!tag) return bad('kind: knight | profile | vacsorry');
   if (kind === 'vacsorry') return vacSorryJob(tag, to, budgetMs);

@@ -551,7 +551,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-06.2';
+const BUILD = '2026-12-06.3';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -2233,12 +2233,12 @@ async function oppSub(cat) {
 // ---------- Faculty snow war
 S.war = undefined;
 async function loadWar() { try { S.war = await api(`/api/snowwar${TG_ID ? '?uid=' + encodeURIComponent(uid) : ''}`); } catch (e) { if (S.war === undefined) S.war = null; } }
-function warLeft(end) { return 'qor erigunicha'; }
+function warLeft(end) { const ms = new Date(end) - Date.now(); if (ms > 3 * 86400000) return 'qor erigunicha'; if (ms <= 0) return 'yakunlandi'; const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000); return `${h} soat ${m} daqiqa qoldi`; }
 function _warLeftOld(end) { const ms = new Date(end) - Date.now(); if (ms <= 0) return 'yakunlandi'; const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000); return h >= 24 ? `${Math.floor(h / 24)} kun ${h % 24} soat` : `${h} soat ${m} daqiqa`; }
 function warBanner() {
   const w = S.war; if (!w || !w.active) return '';
   const me = w.me, top = w.board[0];
-  return `<button class="cdown warban" data-tab="qorjang"><span class="ci" aria-hidden="true">❄️</span><span class="ct"><span class="cl">Fakultetlar qor jangi · qor erigunicha</span><b>${me ? (top.points ? `${esc(me.team)} — ${me.place}-o‘rinda` : `Jamoangiz: ${esc(me.team)}`) : (top.points ? `Yetakchi: ${esc(top.team)}` : 'Hamma 0 dan boshlayapti')}</b></span><span class="cn"><b>${me ? me.left : '🏆'}</b>${me ? 'qor' : ''}</span></button>`;
+  return `<button class="cdown warban" data-tab="qorjang"><span class="ci" aria-hidden="true">❄️</span><span class="ct"><span class="cl">Fakultetlar qor jangi · ${warLeft(w.end)}</span><b>${me ? (top.points ? `${esc(me.team)} — ${me.place}-o‘rinda` : `Jamoangiz: ${esc(me.team)}`) : (top.points ? `Yetakchi: ${esc(top.team)}` : 'Hamma 0 dan boshlayapti')}</b></span><span class="cn"><b>${me ? me.left : '🏆'}</b>${me ? 'qor' : ''}</span></button>`;
 }
 function viewQorjang() {
   const w = S.war;
@@ -2253,7 +2253,7 @@ function viewQorjang() {
       ${w.active ? `<p class="wleft">❄️ Bugun yana <b>${me.left}</b> ta qor otishingiz mumkin — yuqoridagi raqib jamoa yonidagi <b>«Ot»</b> tugmasini bosing.${(me.revenge || []).length ? ` <b>🔥 ${me.revenge.map(esc).join(', ')}</b> sizga qor otdi — qasos qori ikki baravar!` : ''}</p>
       <button class="btn" data-act="warinvite" style="width:100%;margin-top:8px">📣 Do‘stlaringizni musobaqaga chaqiring</button>
       <p class="small" style="margin:8px 0 0">Do‘stingiz havolani ochsa <b>+3</b>, yangi a’zo bo‘lib kelsa <b>+5</b> ball.</p>` : '<p class="small">Qor jangi yakunlandi 🏁</p>'}`;
-  return head('Qor jangi') + `<div class="glass box"><div class="schhead"><div class="label" style="margin:0">❄️ Fakultetlar qor jangi</div><span class="small">⛄ qor erigunicha</span></div>
+  return head('Qor jangi') + `<div class="glass box"><div class="schhead"><div class="label" style="margin:0">❄️ Fakultetlar qor jangi</div><span class="small">⛄ ${warLeft(w.end)}</span></div>
     <p class="small" style="margin:6px 0 10px">Jang ko‘chada qor erigunicha davom etadi. G‘olib — har a’zoga eng ko‘p ball to‘plagan fakultet: a’zolari profilida ❄️ «Qor chempioni» belgisi paydo bo‘ladi va butun universitetga tabriklanadi.</p>${rows}</div>
     <div class="glass box">${mine}</div>
     <div class="glass box"><div class="label">Jonli lenta</div>${feed}</div>`;
