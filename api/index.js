@@ -3370,6 +3370,21 @@ async function careerSync(force) {
 async function campaignQueue() {
   const row = (await q("SELECT value FROM settings WHERE key='campaign_queue'")).rows[0];
   let list = []; try { list = JSON.parse(row ? row.value : '[]'); } catch {}
+  // one-off personal messages approved by the founder: { kind:'dm', to:'tg…', text:'…' } (HTML)
+  const dms = list.filter((j) => j.kind === 'dm' && j.to && j.text);
+  if (dms.length) {
+    const sent = [];
+    for (const j of dms) {
+      const payload = { chat_id: String(j.to).replace(/^tg/, ''), parse_mode: 'HTML', text: j.text, disable_web_page_preview: true };
+      let t = await tg('sendMessage', payload).catch(() => null);
+      if (!(t && t.ok) && moved()) t = await tg('sendMessage', payload, OLD_TOKEN).catch(() => null);
+      sent.push([j.to, !!(t && t.ok)]);
+    }
+    list = list.filter((j) => j.kind !== 'dm');
+    await q('INSERT INTO selftest (result) VALUES ($1) RETURNING 1 x', [JSON.stringify({ dm: sent })]).catch(() => {});
+    if (!list.length) { await q("DELETE FROM settings WHERE key='campaign_queue' RETURNING 1 x"); return json({ dm: sent }); }
+    await q("UPDATE settings SET value=$1, updated_at=now() WHERE key='campaign_queue' RETURNING 1 x", [JSON.stringify(list)]);
+  }
   const i = list.findIndex((j) => !j.run_after || Date.parse(j.run_after) <= Date.now());
   if (i < 0) return json({ queue: list.length, due: 0 });
   const job = list[i];
