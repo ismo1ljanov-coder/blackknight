@@ -3170,6 +3170,7 @@ async function warLastJob(to, budgetMs = 0) {
   return json(res);
 }
 // Round 1 results (Dec 7 2026). Tag warwin1. Champions = winning team's players with points (badge 'qor1', set in DB).
+const WAR1_IMG = 'https://univoice.uz/qorjang-1raund.jpg';
 async function warWinJob(to, budgetMs = 0) {
   const tag = 'warwin1';
   const board = (await warBoard()).filter((b) => b.team !== WAR_OTHER && b.members > 0);
@@ -3196,8 +3197,9 @@ async function warWinJob(to, budgetMs = 0) {
     const text = `🏆 <b>Qor jangi: 1-raund yakunlandi!</b>\n\nG‘olib — <b>${ab(win.team)}</b>! Atigi ${played[win.team] || 0} o‘yinchi bilan o‘rtacha ${win.avg.toFixed(1)} ball yig‘ishdi 👏\n\n<b>Yakuniy jadval</b>\n<i>(jamoa ballari ÷ jamoadagi a’zolar soni)</i>\n${table}\n\n📊 ${tot.u} kishi jami ${tot.n} ta qor otdi. Eng ko‘p ball — ${ab(mostPts.team)} (${mostPts.points}), eng ko‘p o‘yinchi — ${ab(mostPl.team)} (${played[mostPl.team] || 0} kishi).${own ? '\n\n' + own : ''}\n\n❄️ <b>Qor yana yog‘sa — 2-raund boshlanadi.</b> Har raund g‘olibi «Qish kubogi» jadvaliga ochko oladi, qish oxirida kubok egasi aniqlanadi.`;
     const app = warAppUrl();
     const payload = { chat_id: id, parse_mode: 'HTML', text, disable_web_page_preview: true, reply_markup: { inline_keyboard: [[app ? { text: '📊 Natijalarni ko‘rish', web_app: { url: app } } : { text: '📊 Natijalarni ko‘rish', url: `https://t.me/${BOT_USERNAME}?start=jang_0` }]] } };
-    let t = await tg('sendMessage', payload).catch(() => null);
-    if (!(t && t.ok) && moved()) { const p2 = { ...payload, reply_markup: { inline_keyboard: [[{ text: '📊 Natijalarni ko‘rish', url: `https://t.me/${BOT_USERNAME}?start=jang_0` }]] } }; t = await tg('sendMessage', p2, OLD_TOKEN).catch(() => null); }
+    const ph = { chat_id: id, photo: WAR1_IMG, caption: text, parse_mode: 'HTML', reply_markup: payload.reply_markup };
+    let t = text.length <= 1000 ? await tg('sendPhoto', ph).catch(() => null) : await tg('sendMessage', payload).catch(() => null);
+    if (!(t && t.ok) && moved()) { const kb2 = { inline_keyboard: [[{ text: '📊 Natijalarni ko‘rish', url: `https://t.me/${BOT_USERNAME}?start=jang_0` }]] }; t = text.length <= 1000 ? await tg('sendPhoto', { ...ph, reply_markup: kb2 }, OLD_TOKEN).catch(() => null) : await tg('sendMessage', { ...payload, reply_markup: kb2 }, OLD_TOKEN).catch(() => null); }
     const ok = !!(t && t.ok); res[ok ? 'sent' : 'failed']++;
     if (!to) await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, tag, ok]);
     await new Promise((z) => setTimeout(z, 50));
@@ -3458,6 +3460,20 @@ async function campaignQueue() {
   const row = (await q("SELECT value FROM settings WHERE key='campaign_queue'")).rows[0];
   let list = []; try { list = JSON.parse(row ? row.value : '[]'); } catch {}
   // one-off personal messages approved by the founder: { kind:'dm', to:'tg…', text:'…' } (HTML)
+  // founder-approved channel post with a picture: { kind:'chpost', photo:'https://…', caption:'…' (HTML), chat?:'@x' }
+  const cps = list.filter((j) => j.kind === 'chpost' && j.photo);
+  if (cps.length) {
+    await loadChannel(); const out = [];
+    for (const j of cps) {
+      const chat = j.chat || (CHANNEL.startsWith('@') || CHANNEL.startsWith('-') ? CHANNEL : '@' + CHANNEL);
+      const t = await tg('sendPhoto', { chat_id: chat, photo: j.photo, caption: j.caption || '', parse_mode: 'HTML' }).catch((e) => ({ ok: false, e: String(e) }));
+      out.push([chat, !!(t && t.ok), t && !t.ok ? (t.description || t.e || '') : '']);
+    }
+    list = list.filter((j) => j.kind !== 'chpost');
+    await q('INSERT INTO selftest (result) VALUES ($1) RETURNING 1 x', [JSON.stringify({ chpost: out })]).catch(() => {});
+    if (!list.length) { await q("DELETE FROM settings WHERE key='campaign_queue' RETURNING 1 x"); return json({ chpost: out }); }
+    await q("UPDATE settings SET value=$1, updated_at=now() WHERE key='campaign_queue' RETURNING 1 x", [JSON.stringify(list)]);
+  }
   const dms = list.filter((j) => j.kind === 'dm' && j.to && j.text);
   if (dms.length) {
     const sent = [];
