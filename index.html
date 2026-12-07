@@ -551,7 +551,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-06.3';
+const BUILD = '2026-12-07.1';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -718,7 +718,7 @@ async function checkAdmin() {
 }
 S.admins = []; S.vols = [];
 // Status marks next to a name: founder, team, volunteer, first-229 knight.
-const marks = (o) => (o.title === 'Founder' ? ' <span class="kn" title="Founder">✦</span>' : '') + (o.team ? ' <span class="kn" title="Jamoa">◆</span>' : '') + (o.role === 'volunteer' ? ' <span class="kn" title="Volontyor">✧</span>' : '') + (o.role === 'leader' ? ` <span class="kn ld" title="${esc(o.position || 'Yetakchi')}">◇</span>` : '') + (o.knight_no ? (UV ? ` <span class="kn" title="Tasdiqlangan talaba">✓</span>` : ` <span class="kn" title="Birinchi ritsar #${o.knight_no}">♞</span>`) : '');
+const marks = (o) => ((o.badges || []).includes('qor1') ? ' <span class="kn" title="Qor chempioni">❄️</span>' : '') + (o.title === 'Founder' ? ' <span class="kn" title="Founder">✦</span>' : '') + (o.team ? ' <span class="kn" title="Jamoa">◆</span>' : '') + (o.role === 'volunteer' ? ' <span class="kn" title="Volontyor">✧</span>' : '') + (o.role === 'leader' ? ` <span class="kn ld" title="${esc(o.position || 'Yetakchi')}">◇</span>` : '') + (o.knight_no ? (UV ? ` <span class="kn" title="Tasdiqlangan talaba">✓</span>` : ` <span class="kn" title="Birinchi ritsar #${o.knight_no}">♞</span>`) : '');
 const VLADDER = [['Volontyor', 0], ['Yordamchi', 10], ['Fidoyi', 25], ['Xizmat ustasi', 50]];
 const fmtDate = (iso) => { const d = new Date(iso); return `${d.getDate()}-${MONTHS[d.getMonth()]}`; };
 function serviceBox(sum, entries, canEdit, title) {
@@ -868,7 +868,7 @@ const pImg = (id) => `${API}/api/problems/img/${id}`;
 function whoOf(p) {
   const kind = KINDS[p.kind] ? p.kind : 'muammo';
   const leaderPost = kind === 'elon' && p.author_role === 'leader';
-  return leaderPost ? `<span class="ldname">◇ ${esc(p.author_position || p.author || 'Yetakchi')}</span>` : kind === 'elon' ? BRAND_TEAM : p.anon ? (UV ? 'Anonim talaba' : 'Anonim') : esc(p.author || 'Talaba') + marks({ title: p.author_title, team: p.author_team, role: p.author_role, position: p.author_position, knight_no: p.author_knight });
+  return leaderPost ? `<span class="ldname">◇ ${esc(p.author_position || p.author || 'Yetakchi')}</span>` : kind === 'elon' ? BRAND_TEAM : p.anon ? (UV ? 'Anonim talaba' : 'Anonim') : esc(p.author || 'Talaba') + marks({ title: p.author_title, team: p.author_team, role: p.author_role, position: p.author_position, knight_no: p.author_knight, badges: p.author_badges });
 }
 function problemCard(p) {
   const kind = KINDS[p.kind] ? p.kind : 'muammo';
@@ -1336,7 +1336,7 @@ async function personSheet(id) {
        <div class="small">U rozi bo‘lsa, bot sizga uning Telegram’ini yuboradi.</div>`
     : `<div class="small">Tanishish so‘rovini yuborish uchun ilovani Telegram bot orqali oching.</div>`;
   sh.innerHTML = sheetTop('Talaba') + `
-    <div class="psheet">${avatar(p)}<h2>${esc(p.name)}</h2>${p.title === 'Founder' ? '<span class="pill knpill">✦ Founder</span>' : ''}${p.team ? `<span class="pill knpill">◆ Jamoa${p.position ? ' · ' + esc(p.position) : ''}</span>` : ''}${p.role === 'volunteer' ? '<span class="pill knpill">✧ Volontyor</span>' : ''}${p.role === 'leader' ? `<span class="pill ldpill">◇ ${esc(p.position || 'Yetakchi')}</span>` : ''}${p.knight_no ? `<span class="pill knpill">♞ Birinchi ritsar #${p.knight_no}</span>` : ''}
+    <div class="psheet">${avatar(p)}<h2>${esc(p.name)}</h2>${p.title === 'Founder' ? '<span class="pill knpill">✦ Founder</span>' : ''}${p.team ? `<span class="pill knpill">◆ Jamoa${p.position ? ' · ' + esc(p.position) : ''}</span>` : ''}${p.role === 'volunteer' ? '<span class="pill knpill">✧ Volontyor</span>' : ''}${p.role === 'leader' ? `<span class="pill ldpill">◇ ${esc(p.position || 'Yetakchi')}</span>` : ''}${p.knight_no ? `<span class="pill knpill">♞ Birinchi ritsar #${p.knight_no}</span>` : ''}${(p.badges || []).includes('qor1') ? '<span class="pill knpill">❄️ Qor chempioni</span>' : ''}
       <div class="small">${esc([p.major, p.year && p.year + '-kurs'].filter(Boolean).join(' · ') || 'Millat Umidi talabasi')}</div>
       ${UV && p.followers !== undefined ? `<div class="xstats"><span><b>${p.posts_n || 0}</b> post</span><span><b id="ps-fol">${p.followers}</b> kuzatuvchi</span><span><b>${p.follows_n}</b> kuzatadi</span></div>
         ${p.relation !== 'me' ? `<button class="${p.i_follow ? 'btn ghost' : 'primary'}" id="ps-follow" style="min-width:160px">${p.i_follow ? 'Kuzatyapsiz ✓' : 'Kuzatish'}</button>` : ''}` : ''}
@@ -1464,6 +1464,7 @@ function viewProfil() {
     ${S.team ? '<span class="pill knpill">◆ Jamoa</span>' : ''}
     ${me.role === 'volunteer' ? '<span class="pill knpill">✧ Volontyor</span>' : ''}
     ${me.role === 'leader' ? `<span class="pill ldpill">◇ ${esc(me.position || 'Yetakchi')}</span>` : ''}
+    ${(me.badges || []).includes('qor1') ? '<span class="pill knpill">❄️ Qor chempioni</span>' : ''}
     ${me.knight_no ? (UV ? `<span class="pill knpill">✦ Asoschi a’zo #${me.knight_no}</span>` : `<span class="pill knpill">♞ Birinchi ritsar #${me.knight_no}</span>`) : ''}
     <div class="small">${esc([me.major, me.year && me.year + '-kurs'].filter(Boolean).join(' · ') || 'Yo‘nalish ko‘rsatilmagan')}</div>
     ${interests ? `<div class="chips">${interests}</div>` : ''}

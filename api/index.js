@@ -2064,7 +2064,7 @@ async function route(req) {
   // ---- people directory and contact requests
   if (p === '/api/people' && m === 'GET') {
     const term = str(url.searchParams.get('q') || '', 60).replace(/^@/, '');
-    const r = await q(`SELECT u.id, u.name, u.major, u.year, u.interests, u.teach, u.learn, u.photo_url, u.knight_no, u.title, u.role, u.position, EXISTS(SELECT 1 FROM admins a WHERE a.user_id=u.id) team
+    const r = await q(`SELECT u.id, u.name, u.major, u.year, u.interests, u.teach, u.learn, u.photo_url, u.knight_no, u.title, u.role, u.position, u.badges, EXISTS(SELECT 1 FROM admins a WHERE a.user_id=u.id) team
       FROM users u WHERE u.id NOT LIKE 'selftest%' AND u.id<>$1
       AND ($2='' OR u.name ILIKE '%'||$2||'%' OR u.username ILIKE '%'||$2||'%' OR u.major ILIKE '%'||$2||'%'
            OR u.teach ILIKE '%'||$2||'%' OR array_to_string(u.interests,' ') ILIKE '%'||$2||'%')
@@ -2072,7 +2072,7 @@ async function route(req) {
     return json({ people: r.rows });
   }
   if ((mm = p.match(/^\/api\/people\/([a-zA-Z0-9_-]+)$/)) && m === 'GET') {
-    const r = await q(`SELECT u.id, u.name, u.major, u.year, u.interests, u.teach, u.learn, u.photo_url, u.contact, u.knight_no, u.title, u.role, u.position, EXISTS(SELECT 1 FROM admins a WHERE a.user_id=u.id) team,
+    const r = await q(`SELECT u.id, u.name, u.major, u.year, u.interests, u.teach, u.learn, u.photo_url, u.contact, u.knight_no, u.title, u.role, u.position, u.badges, EXISTS(SELECT 1 FROM admins a WHERE a.user_id=u.id) team,
       u.username, (u.id LIKE 'tg%') tg,
       (SELECT status FROM contact_requests WHERE from_id=$2 AND to_id=u.id) out_status,
       (SELECT json_build_object('id', id, 'status', status) FROM contact_requests WHERE from_id=u.id AND to_id=$2) incoming,
@@ -2087,7 +2087,7 @@ async function route(req) {
     const canWrite = u.tg && u.id !== uid && (u.contact === 'open' || u.out_status === 'accepted' || (inc && inc.status === 'accepted'));
     const relation = u.id === uid ? 'me' : canWrite ? 'open' : inc && inc.status === 'pending' ? 'incoming'
       : u.out_status ? 'pending' : !u.tg ? 'unavailable' : 'none';
-    return json({ person: { followers: u.followers, follows_n: u.follows_n, i_follow: u.i_follow, posts_n: u.posts_n, position: u.team || u.role === 'leader' ? u.position : null, role: u.role, team: u.team, service: await serviceOf(u.id), title: u.title, knight_no: u.knight_no, id: u.id, name: u.name, major: u.major, year: u.year, interests: u.interests, teach: u.teach, learn: u.learn,
+    return json({ person: { followers: u.followers, follows_n: u.follows_n, i_follow: u.i_follow, posts_n: u.posts_n, position: u.team || u.role === 'leader' ? u.position : null, role: u.role, team: u.team, service: await serviceOf(u.id), title: u.title, knight_no: u.knight_no, badges: u.badges, id: u.id, name: u.name, major: u.major, year: u.year, interests: u.interests, teach: u.teach, learn: u.learn,
       photo_url: u.photo_url, relation, username: canWrite ? u.username : null, request_id: inc ? inc.id : null } });
   }
   if ((mm = p.match(/^\/api\/people\/([a-zA-Z0-9_-]+)\/write$/)) && m === 'POST') {
@@ -2404,7 +2404,7 @@ async function route(req) {
       : tab === 'hot' ? '(count_votes + 1) / power(extract(epoch from (now() - p.created_at)) / 3600 + 2, 1.5) DESC, p.created_at DESC'
       : 'votes DESC, p.created_at DESC';
     const r = await q(`SELECT p.id, p.kind, p.title, p.body, p.category, p.status, p.created_at, p.anon,
-      CASE WHEN p.anon THEN NULL ELSE u.name END author, CASE WHEN p.anon THEN NULL ELSE u.knight_no END author_knight, CASE WHEN p.anon THEN NULL ELSE u.title END author_title,
+      CASE WHEN p.anon THEN NULL ELSE u.name END author, CASE WHEN p.anon THEN NULL ELSE u.knight_no END author_knight, CASE WHEN p.anon THEN NULL ELSE u.title END author_title, CASE WHEN p.anon THEN NULL ELSE u.badges END author_badges,
       CASE WHEN p.anon THEN NULL ELSE u.role END author_role, CASE WHEN p.anon THEN NULL ELSE u.position END author_position, (NOT p.anon AND EXISTS(SELECT 1 FROM admins a WHERE a.user_id=p.author_id)) author_team,
       (SELECT count(*) FROM votes v WHERE v.problem_id=p.id)::int votes,
       EXISTS(SELECT 1 FROM votes v WHERE v.problem_id=p.id AND v.user_id=$1) voted,
@@ -3169,6 +3169,42 @@ async function warLastJob(to, budgetMs = 0) {
   await q('INSERT INTO selftest (result) VALUES ($1) RETURNING 1 x', [JSON.stringify({ campaign: res })]).catch(() => {});
   return json(res);
 }
+// Round 1 results (Dec 7 2026). Tag warwin1. Champions = winning team's players with points (badge 'qor1', set in DB).
+async function warWinJob(to, budgetMs = 0) {
+  const tag = 'warwin1';
+  const board = (await warBoard()).filter((b) => b.team !== WAR_OTHER && b.members > 0);
+  const win = board[0]; const ab = (t) => WAR_ABBR[t] || t;
+  const tot = (await q("SELECT count(*)::int n, count(DISTINCT user_id) FILTER (WHERE points>0)::int u FROM snow_war WHERE kind='throw'")).rows[0];
+  const played = Object.fromEntries((await q('SELECT team, count(DISTINCT user_id)::int n FROM snow_war WHERE points > 0 GROUP BY team')).rows.map((r) => [r.team, r.n]));
+  const mostPts = [...board].sort((a, b) => b.points - a.points)[0], mostPl = [...board].sort((a, b) => (played[b.team] || 0) - (played[a.team] || 0))[0];
+  const rows = to ? (await q("SELECT id user_id, name, major, badges FROM users WHERE id=$1", [to])).rows
+    : (await q(`SELECT a.user_id, u.name, u.major, u.badges FROM (SELECT user_id FROM bot_starts UNION SELECT id FROM users WHERE id LIKE 'tg%') a
+        LEFT JOIN users u ON u.id=a.user_id
+        WHERE a.user_id LIKE 'tg%' AND a.user_id NOT LIKE 'tg99000000%'
+          AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=a.user_id AND r.kind=$1)
+          AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=a.user_id AND r.kind IN ('war1','warfinal1','warlast1') AND NOT r.ok)
+        ORDER BY (u.badges @> ARRAY['qor1']) DESC NULLS LAST, u.last_seen DESC NULLS LAST`, [tag])).rows;
+  const res = { kind: 'warwin', preview: !!to, targets: rows.length, sent: 0, failed: 0, stopped: null, winner: win.team }, started = Date.now();
+  const table = board.map((b, i) => `${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${ab(b.team)} — ${b.avg.toFixed(1)}`).join('\n');
+  for (const r of rows) {
+    if (budgetMs && Date.now() - started > budgetMs) { res.stopped = 'time'; break; }
+    const id = r.user_id.slice(2), nm = r.name ? callName(r.name) : '', team = warTeam(r.major);
+    const champ = (r.badges || []).includes('qor1'); const place = team ? board.findIndex((b) => b.team === team) + 1 : 0;
+    const own = champ ? `❄️ <b>${nm ? esc(nm) + ', siz' : 'Siz'} «Qor chempioni» belgisini oldingiz!</b> U endi profilingizda va postlaringizda ko‘rinadi. Tabriklaymiz! 🎉`
+      : team === win.team ? `🎉 Jamoangiz yutdi! «Qor chempioni» belgisi qor otganlarga berildi. 2-raundda siz ham o‘ynab, belgini oling!`
+      : place > 0 ? `${ab(team)} — ${place}-o‘rin. Rahmat, yaxshi o‘ynadingiz! 2-raundda hammasi qaytadan boshlanadi 💪` : '';
+    const text = `🏆 <b>Qor jangi: 1-raund yakunlandi!</b>\n\nG‘olib — <b>${ab(win.team)}</b>! Atigi ${played[win.team] || 0} o‘yinchi bilan o‘rtacha ${win.avg.toFixed(1)} ball yig‘ishdi 👏\n\n<b>Yakuniy jadval</b>\n<i>(jamoa ballari ÷ jamoadagi a’zolar soni)</i>\n${table}\n\n📊 ${tot.u} kishi jami ${tot.n} ta qor otdi. Eng ko‘p ball — ${ab(mostPts.team)} (${mostPts.points}), eng ko‘p o‘yinchi — ${ab(mostPl.team)} (${played[mostPl.team] || 0} kishi).${own ? '\n\n' + own : ''}\n\n❄️ <b>Qor yana yog‘sa — 2-raund boshlanadi.</b> Har raund g‘olibi «Qish kubogi» jadvaliga ochko oladi, qish oxirida kubok egasi aniqlanadi.`;
+    const app = warAppUrl();
+    const payload = { chat_id: id, parse_mode: 'HTML', text, disable_web_page_preview: true, reply_markup: { inline_keyboard: [[app ? { text: '📊 Natijalarni ko‘rish', web_app: { url: app } } : { text: '📊 Natijalarni ko‘rish', url: `https://t.me/${BOT_USERNAME}?start=jang_0` }]] } };
+    let t = await tg('sendMessage', payload).catch(() => null);
+    if (!(t && t.ok) && moved()) { const p2 = { ...payload, reply_markup: { inline_keyboard: [[{ text: '📊 Natijalarni ko‘rish', url: `https://t.me/${BOT_USERNAME}?start=jang_0` }]] } }; t = await tg('sendMessage', p2, OLD_TOKEN).catch(() => null); }
+    const ok = !!(t && t.ok); res[ok ? 'sent' : 'failed']++;
+    if (!to) await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, tag, ok]);
+    await new Promise((z) => setTimeout(z, 50));
+  }
+  await q('INSERT INTO selftest (result) VALUES ($1) RETURNING 1 x', [JSON.stringify({ campaign: res })]).catch(() => {});
+  return json(res);
+}
 // Two targeted nudges (Nov 2026). kind=knight: profile filled but no badge yet. kind=profile: profile not filled.
 // ?to=tg<id> sends a preview to that one person only and logs nothing. Team members are never targeted.
 async function campaignJob(kind, to, budgetMs = 0) {
@@ -3177,6 +3213,7 @@ async function campaignJob(kind, to, budgetMs = 0) {
   if (kind === 'war') return warJob(to, budgetMs);
   if (kind === 'warfinal') return warFinalJob(to, budgetMs);
   if (kind === 'warlast') return warLastJob(to, budgetMs);
+  if (kind === 'warwin') return warWinJob(to, budgetMs);
   const tag = { knight: 'cmp_knight1', profile: 'cmp_profile1', vacsorry: 'cmp_vacsorry1' }[kind];
   if (!tag) return bad('kind: knight | profile | vacsorry');
   if (kind === 'vacsorry') return vacSorryJob(tag, to, budgetMs);
