@@ -3122,6 +3122,53 @@ async function warFinalJob(to, budgetMs = 0) {
   await q('INSERT INTO selftest (result) VALUES ($1) RETURNING 1 x', [JSON.stringify({ campaign: res })]).catch(() => {});
   return json(res);
 }
+// Last-day push (Dec 7 2026): live board + a line per team on what it takes to move up. Tag warlast1.
+const WAR_ABBR = { 'ELT': 'ELT', 'IT': 'IT', 'Business Administration': 'BA', 'Accounting & Finance': 'AF', 'Business Management': 'BM', 'Tourism Management': 'TM' };
+async function warLastJob(to, budgetMs = 0) {
+  const tag = 'warlast1';
+  const board = (await warBoard()).filter((b) => b.team !== WAR_OTHER && b.members > 0);
+  const end = await warEnd(); const msLeft = end ? end.getTime() - Date.now() : 0;
+  const hh = Math.max(0, Math.floor(msLeft / 3600000)), mm = Math.max(0, Math.floor(msLeft % 3600000 / 60000));
+  const left = hh ? `${hh} soat ${mm} daqiqa` : `${mm} daqiqa`;
+  const today = (await q("SELECT count(*)::int n, count(DISTINCT user_id)::int u FROM snow_war WHERE kind='throw' AND created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent'")).rows[0];
+  const hot = (await q("SELECT team, count(*)::int n FROM snow_war WHERE kind='throw' AND created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Tashkent') AT TIME ZONE 'Asia/Tashkent' GROUP BY team ORDER BY n DESC LIMIT 1")).rows[0];
+  const ab = (t) => WAR_ABBR[t] || t;
+  const rows = to ? (await q("SELECT $1::text user_id, (SELECT name FROM users WHERE id=$1) name, (SELECT major FROM users WHERE id=$1) major", [to])).rows
+    : (await q(`SELECT a.user_id, u.name, u.major FROM (SELECT user_id FROM bot_starts UNION SELECT id FROM users WHERE id LIKE 'tg%') a
+        LEFT JOIN users u ON u.id=a.user_id
+        WHERE a.user_id LIKE 'tg%' AND a.user_id NOT LIKE 'tg99000000%'
+          AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=a.user_id AND r.kind=$1)
+          AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=a.user_id AND r.kind IN ('snow1','war1','warfinal1') AND NOT r.ok)
+        ORDER BY u.last_seen DESC NULLS LAST`, [tag])).rows;
+  const res = { kind: 'warlast', preview: !!to, targets: rows.length, sent: 0, failed: 0, stopped: null, board: board.map((b) => `${ab(b.team)} ${b.avg}`) }, started = Date.now();
+  const top = board.map((b, i) => `${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${ab(b.team)} — ${b.avg.toFixed(1)}`).join('\n');
+  const lead = board[0], second = board[1];
+  const teamLine = (team) => {
+    const i = board.findIndex((b) => b.team === team); if (i < 0) return '';
+    const b = board[i];
+    if (i === 0) { const gap = Math.max(1, Math.ceil(lead.points / lead.members * second.members - second.points)); return `💪 <b>${ab(team)}, siz peshqadamsiz!</b> Lekin ${ab(second.team)} ortingizdan quvyapti: birinchilik uchun ularga ~${gap} ball kerak. Bugungi 10 ta qoringizni otib, o‘rningizni mustahkamlang!`; }
+    const need = Math.max(1, Math.ceil(lead.avg * b.members - b.points)); const per = Math.max(1, Math.ceil(need / b.members));
+    if (i === 1) return `🔥 <b>${ab(team)}, birinchi o‘ringacha ~${need} ball qoldi.</b> Jamoangizda ${b.members} kishi bor: har biringiz ~${per} ball qo‘shsangiz, «Qor chempioni» belgisi sizniki!`;
+    const up = board[i - 1]; const needUp = Math.max(1, Math.ceil(up.avg * b.members - b.points));
+    return `📈 <b>${ab(team)} hozir ${i + 1}-o‘rinda.</b> ${ab(up.team)}ni quvib o‘tish uchun ~${needUp} ball kerak. Har bir qor o‘rtachangizni ko‘taradi!`;
+  };
+  for (const r of rows) {
+    if (budgetMs && Date.now() - started > budgetMs) { res.stopped = 'time'; break; }
+    const id = r.user_id.slice(2), nm = r.name ? callName(r.name) : '', team = warTeam(r.major);
+    const tl = team && team !== WAR_OTHER ? teamLine(team) : '';
+    const text = `⏳ <b>${nm ? esc(nm) + ', 1' : '1'}-raundning so‘nggi soatlari!</b>\n\nBugun soat <b>20:00</b> da 1-raund yopiladi. Qoldi: <b>${left}</b>.\n\n<b>Hozirgi jadval</b>\n<i>(jamoa ballari ÷ jamoadagi a’zolar soni)</i>\n${top}${today.n ? `\n\n📊 Bugun ${today.u} kishi ${today.n} ta qor otdi${hot ? `, eng faoli — ${ab(hot.team)}` : ''}.` : ''}${tl ? '\n\n' + tl : ''}\n\nBugungi 10 ta qoringizni hali otmadingizmi? Hozir vaqti. Sizga qor otganlarga qasos qori ikki baravar (+2) 🔥\n\n🏆 G‘olib jamoa a’zolari profilida ❄️ <b>«Qor chempioni»</b> belgisini oladi.`;
+    const kb = { inline_keyboard: [[{ text: '❄️ Qor otish', url: `https://t.me/${BOT_USERNAME}?start=jang_0` }]] };
+    if (team && team !== WAR_OTHER) kb.inline_keyboard.push([{ text: '📣 Do‘stlarni yordamga chaqirish', url: warInviteUrl(id, team, 0) }]);
+    const payload = { chat_id: id, parse_mode: 'HTML', text, reply_markup: kb, disable_web_page_preview: true };
+    let t = await tg('sendMessage', payload).catch(() => null);
+    if (!(t && t.ok) && moved()) t = await tg('sendMessage', payload, OLD_TOKEN).catch(() => null);
+    const ok = !!(t && t.ok); res[ok ? 'sent' : 'failed']++;
+    if (!to) await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, tag, ok]);
+    await new Promise((z) => setTimeout(z, 50));
+  }
+  await q('INSERT INTO selftest (result) VALUES ($1) RETURNING 1 x', [JSON.stringify({ campaign: res })]).catch(() => {});
+  return json(res);
+}
 // Two targeted nudges (Nov 2026). kind=knight: profile filled but no badge yet. kind=profile: profile not filled.
 // ?to=tg<id> sends a preview to that one person only and logs nothing. Team members are never targeted.
 async function campaignJob(kind, to, budgetMs = 0) {
@@ -3129,6 +3176,7 @@ async function campaignJob(kind, to, budgetMs = 0) {
   if (kind === 'snow') return snowJob(to, budgetMs);
   if (kind === 'war') return warJob(to, budgetMs);
   if (kind === 'warfinal') return warFinalJob(to, budgetMs);
+  if (kind === 'warlast') return warLastJob(to, budgetMs);
   const tag = { knight: 'cmp_knight1', profile: 'cmp_profile1', vacsorry: 'cmp_vacsorry1' }[kind];
   if (!tag) return bad('kind: knight | profile | vacsorry');
   if (kind === 'vacsorry') return vacSorryJob(tag, to, budgetMs);
