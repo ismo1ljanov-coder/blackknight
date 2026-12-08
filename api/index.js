@@ -69,7 +69,8 @@ async function q(text, params = []) {
 }
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const validUid = (u) => typeof u === 'string' && /^[a-zA-Z0-9_-]{3,64}$/.test(u);
-const isAdmin = (req) => ADMIN_KEY && req.headers.get('x-admin-key') === ADMIN_KEY;
+const keyOk = (k) => { if (!ADMIN_KEY || typeof k !== 'string' || k.length !== ADMIN_KEY.length) return false; try { return timingSafeEqual(Buffer.from(k), Buffer.from(ADMIN_KEY)); } catch { return false; } };
+const isAdmin = (req) => keyOk(req.headers.get('x-admin-key'));
 
 async function userExists(uid) {
   const r = await q('SELECT 1 x FROM users WHERE id=$1', [uid]);
@@ -1958,6 +1959,13 @@ async function route(req) {
     }
   }
 
+  // Without a verified Telegram identity a client may not speak as a Telegram account:
+  // user ids are public (people directory), so a bare 'tg…' uid would let anyone act as anyone.
+  if (!(tu && tu.id) && !isAdmin(req)) {
+    if (uid.startsWith('tg')) uid = '';
+    if (typeof body.uid === 'string' && body.uid.startsWith('tg')) body.uid = '';
+  }
+
   // Admin = the server key (scripts) or a Telegram account listed in admins.
   let mm;
   let admin = isAdmin(req);
@@ -3579,7 +3587,10 @@ export default {
       await loadChannel();
       await loadBots();
       const path = new URL(req.url).pathname;
-      if (path === '/__selftest') return await selftest();
+      if (path === '/__selftest') {
+        if (!keyOk(new URL(req.url).searchParams.get('key') || req.headers.get('x-admin-key'))) return bad('forbidden', 403);
+        return await selftest();
+      }
       if (path === '/tg/webhook' && req.method === 'POST') {
         const sec = req.headers.get('x-telegram-bot-api-secret-token');
         if (moved() && sec === hookSecret(OLD_TOKEN)) { await oldBotReply(await req.json().catch(() => ({}))); return json({ ok: true }); }
