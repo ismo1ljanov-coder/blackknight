@@ -804,7 +804,7 @@ function viewDavra() {
   const tabs = [['hot', 'Siz uchun'], ['following', 'Kuzatayotganlarim'], ['new', 'Millat Umidi']];
   const me = S.me || {};
   return `<header class="head">${logoTag('UniVoice logotipi')}<div class="grow"><div class="team"><span class="wu">Uni</span><span class="wv">Voice</span></div><div class="uni">Millat Umidi University</div></div>${meButton()}</header>` + offlineNote() + `
-  ${warBanner()}${countdownCard()}
+  ${ccBanner()}${warBanner()}${countdownCard()}
   <div class="xtabs" role="tablist" aria-label="Lenta">${tabs.map(([k, l]) => `<button role="tab" data-ptab="${k}" aria-selected="${S.ptab === k}">${l}</button>`).join('')}</div>
   <button class="xcompose" data-act="new">${avatar({ name: me.name, photo_url: me.photo_url })}<span>Nima gap${me.name ? ', ' + esc(firstName(me.name)) : ''}?</span><span class="xcp">Post</span></button>
   ${S.tag ? `<div class="usort"><button class="on" data-untag aria-label="#${esc(S.tag)} filtrini olib tashlash">#${esc(S.tag)} ✕</button></div>` : ''}
@@ -2241,6 +2241,13 @@ function warBanner() {
   const me = w.me, top = w.board[0];
   return `<button class="cdown warban" data-tab="qorjang"><span class="ci" aria-hidden="true">❄️</span><span class="ct"><span class="cl">Fakultetlar qor jangi · ${warLeft(w.end)}</span><b>${me ? (top.points ? `${esc(me.team)} — ${me.place}-o‘rinda` : `Jamoangiz: ${esc(me.team)}`) : (top.points ? `Yetakchi: ${esc(top.team)}` : 'Hamma 0 dan boshlayapti')}</b></span><span class="cn"><b>${me ? me.left : '🏆'}</b>${me ? 'qor' : ''}</span></button>`;
 }
+// ---------- Millat Umidi Chess Crown (demo: o'yin hozircha sahifaning o'zida, serverga ulanmagan)
+function ccBanner() {
+  return `<button class="cdown" data-tab="chess"><span class="ci" aria-hidden="true">♛</span><span class="ct"><span class="cl">Fakultetlar shaxmat chempionati · demo</span><b>Millat Umidi Chess Crown</b></span><span class="cn"><b>6</b>jamoa</span></button>`;
+}
+function viewChess() {
+  return head('Chess Crown') + `<iframe src="/chess-crown/?embed=1" title="Millat Umidi Chess Crown" style="display:block;width:100%;height:max(640px,calc(100svh - 150px));border:0;border-radius:18px;background:transparent" loading="lazy"></iframe>`;
+}
 function viewQorjang() {
   const w = S.war;
   if (w === undefined) return head('Qor jangi') + '<div class="skeleton" style="height:320px"></div>';
@@ -2344,6 +2351,7 @@ function setSnow() {
 function viewKoproq() {
   const light = document.documentElement.getAttribute('data-theme') === 'light';
   const rows = [
+    ['chess', '♛', 'Chess Crown', 'Fakultetlar shaxmat chempionati · demo'],
     ['qorjang', '❄️', 'Qor jangi', 'Fakultetlar musobaqasi · qor erigunicha'],
     ['kalendar', '📅', 'Kalendar', 'Bayramlar, dam olish kunlari, sessiya'],
     ['karyera', '💼', 'Karyera', 'MUU Career vakansiyalari · mos ish haqida xabar'],
@@ -2427,9 +2435,9 @@ function render() {
   const nav = $('nav'); if (nav) nav.hidden = !!S.gate;
   if (S.gate) { app.innerHTML = viewGate(); mountGate(); return; }
   const y = window.scrollY;
-  app.innerHTML = S.tab === 'ovoz' ? viewOvoz() : S.tab === 'odamlar' ? viewOdamlar() : S.tab === 'tadbirlar' ? viewTadbirlar() : S.tab === 'market' ? viewMarket() : S.tab === 'jamoa' ? viewJamoa() : S.tab === 'bolim' ? viewBolim() : S.tab === 'koproq' ? viewKoproq() : S.tab === 'karyera' ? viewKaryera() : S.tab === 'kalendar' ? viewKalendar() : S.tab === 'qorjang' ? viewQorjang() : S.tab === 'imkon' ? viewImkon() : S.tab === 'klublar' ? viewKlublar() : S.tab === 'volontyor' ? viewVolontyor() : viewProfil();
+  app.innerHTML = S.tab === 'ovoz' ? viewOvoz() : S.tab === 'odamlar' ? viewOdamlar() : S.tab === 'tadbirlar' ? viewTadbirlar() : S.tab === 'market' ? viewMarket() : S.tab === 'jamoa' ? viewJamoa() : S.tab === 'bolim' ? viewBolim() : S.tab === 'koproq' ? viewKoproq() : S.tab === 'karyera' ? viewKaryera() : S.tab === 'kalendar' ? viewKalendar() : S.tab === 'qorjang' ? viewQorjang() : S.tab === 'imkon' ? viewImkon() : S.tab === 'klublar' ? viewKlublar() : S.tab === 'volontyor' ? viewVolontyor() : S.tab === 'chess' ? viewChess() : viewProfil();
   window.scrollTo(0, y);
-  const navTab = ['market', 'jamoa', 'bolim', 'koproq', 'klublar', 'volontyor'].includes(S.tab) ? 'koproq' : S.tab;
+  const navTab = S.tab === 'chess' ? 'ovoz' : ['market', 'jamoa', 'bolim', 'koproq', 'klublar', 'volontyor'].includes(S.tab) ? 'koproq' : S.tab;
   document.querySelectorAll('nav button').forEach((b) => b.toggleAttribute('aria-current', false) || (b.dataset.tab === navTab && b.setAttribute('aria-current', 'page')));
 }
 

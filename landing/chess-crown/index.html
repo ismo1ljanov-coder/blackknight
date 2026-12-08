@@ -25,7 +25,14 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--tq);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* embed: shown inside univoice.uz — no frame, no own header or nav */
+html.embed body{background:transparent}
+html.embed .top,html.embed .phone .hd,html.embed .phone .nav{display:none}
+html.embed .wrap{grid-template-columns:minmax(0,1fr);padding:0 0 24px;gap:12px}
+html.embed .phone{height:auto;min-height:0;border:0;border-radius:0;box-shadow:none;background:transparent;overflow:visible}
+html.embed .scr{overflow:visible;padding:0}
 </style>
+<script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 </head>
 <body>
 <style>
@@ -282,7 +289,7 @@ document.addEventListener('click',e=>{
   render();
 });
 document.addEventListener('submit',e=>{if(e.target.id==='duelF'){e.preventDefault();duel($('duelIn').value)}});
-function start(d){if(d&&d.S&&d.S.pl){S=d.S}else fresh();render()}
+function start(d){if(d&&d.S&&d.S.pl){S=d.S}else fresh();if(document.documentElement.classList.contains('embed'))S.tab='shoh';render()}
 window.claude?.hot?.snapshot?.(()=>({S}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
