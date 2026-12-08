@@ -718,7 +718,7 @@ async function checkAdmin() {
 }
 S.admins = []; S.vols = [];
 // Status marks next to a name: founder, team, volunteer, first-229 knight.
-const marks = (o) => ((o.badges || []).includes('qor1') ? ' <span class="kn" title="Qor chempioni">❄️</span>' : '') + (o.title === 'Founder' ? ' <span class="kn" title="Founder">✦</span>' : '') + (o.team ? ' <span class="kn" title="Jamoa">◆</span>' : '') + (o.role === 'volunteer' ? ' <span class="kn" title="Volontyor">✧</span>' : '') + (o.role === 'leader' ? ` <span class="kn ld" title="${esc(o.position || 'Yetakchi')}">◇</span>` : '') + (o.knight_no ? (UV ? ` <span class="kn" title="Tasdiqlangan talaba">✓</span>` : ` <span class="kn" title="Birinchi ritsar #${o.knight_no}">♞</span>`) : '');
+const marks = (o) => ((o.badges || []).includes('chess1') ? ' <span class="kn" title="Chess Crown chempioni">♛</span>' : '') + ((o.badges || []).includes('qor1') ? ' <span class="kn" title="Qor chempioni">❄️</span>' : '') + (o.title === 'Founder' ? ' <span class="kn" title="Founder">✦</span>' : '') + (o.team ? ' <span class="kn" title="Jamoa">◆</span>' : '') + (o.role === 'volunteer' ? ' <span class="kn" title="Volontyor">✧</span>' : '') + (o.role === 'leader' ? ` <span class="kn ld" title="${esc(o.position || 'Yetakchi')}">◇</span>` : '') + (o.knight_no ? (UV ? ` <span class="kn" title="Tasdiqlangan talaba">✓</span>` : ` <span class="kn" title="Birinchi ritsar #${o.knight_no}">♞</span>`) : '');
 const VLADDER = [['Volontyor', 0], ['Yordamchi', 10], ['Fidoyi', 25], ['Xizmat ustasi', 50]];
 const fmtDate = (iso) => { const d = new Date(iso); return `${d.getDate()}-${MONTHS[d.getMonth()]}`; };
 function serviceBox(sum, entries, canEdit, title) {
@@ -1336,7 +1336,7 @@ async function personSheet(id) {
        <div class="small">U rozi bo‘lsa, bot sizga uning Telegram’ini yuboradi.</div>`
     : `<div class="small">Tanishish so‘rovini yuborish uchun ilovani Telegram bot orqali oching.</div>`;
   sh.innerHTML = sheetTop('Talaba') + `
-    <div class="psheet">${avatar(p)}<h2>${esc(p.name)}</h2>${p.title === 'Founder' ? '<span class="pill knpill">✦ Founder</span>' : ''}${p.team ? `<span class="pill knpill">◆ Jamoa${p.position ? ' · ' + esc(p.position) : ''}</span>` : ''}${p.role === 'volunteer' ? '<span class="pill knpill">✧ Volontyor</span>' : ''}${p.role === 'leader' ? `<span class="pill ldpill">◇ ${esc(p.position || 'Yetakchi')}</span>` : ''}${p.knight_no ? `<span class="pill knpill">♞ Birinchi ritsar #${p.knight_no}</span>` : ''}${(p.badges || []).includes('qor1') ? '<span class="pill knpill">❄️ Qor chempioni</span>' : ''}
+    <div class="psheet">${avatar(p)}<h2>${esc(p.name)}</h2>${p.title === 'Founder' ? '<span class="pill knpill">✦ Founder</span>' : ''}${p.team ? `<span class="pill knpill">◆ Jamoa${p.position ? ' · ' + esc(p.position) : ''}</span>` : ''}${p.role === 'volunteer' ? '<span class="pill knpill">✧ Volontyor</span>' : ''}${p.role === 'leader' ? `<span class="pill ldpill">◇ ${esc(p.position || 'Yetakchi')}</span>` : ''}${p.knight_no ? `<span class="pill knpill">♞ Birinchi ritsar #${p.knight_no}</span>` : ''}${(p.badges || []).includes('qor1') ? '<span class="pill knpill">❄️ Qor chempioni</span>' : ''}${(p.badges || []).includes('chess1') ? '<span class="pill knpill">♛ Chess Crown chempioni</span>' : ''}
       <div class="small">${esc([p.major, p.year && p.year + '-kurs'].filter(Boolean).join(' · ') || 'Millat Umidi talabasi')}</div>
       ${UV && p.followers !== undefined ? `<div class="xstats"><span><b>${p.posts_n || 0}</b> post</span><span><b id="ps-fol">${p.followers}</b> kuzatuvchi</span><span><b>${p.follows_n}</b> kuzatadi</span></div>
         ${p.relation !== 'me' ? `<button class="${p.i_follow ? 'btn ghost' : 'primary'}" id="ps-follow" style="min-width:160px">${p.i_follow ? 'Kuzatyapsiz ✓' : 'Kuzatish'}</button>` : ''}` : ''}
@@ -1464,7 +1464,7 @@ function viewProfil() {
     ${S.team ? '<span class="pill knpill">◆ Jamoa</span>' : ''}
     ${me.role === 'volunteer' ? '<span class="pill knpill">✧ Volontyor</span>' : ''}
     ${me.role === 'leader' ? `<span class="pill ldpill">◇ ${esc(me.position || 'Yetakchi')}</span>` : ''}
-    ${(me.badges || []).includes('qor1') ? '<span class="pill knpill">❄️ Qor chempioni</span>' : ''}
+    ${(me.badges || []).includes('qor1') ? '<span class="pill knpill">❄️ Qor chempioni</span>' : ''}${(me.badges || []).includes('chess1') ? '<span class="pill knpill">♛ Chess Crown chempioni</span>' : ''}
     ${me.knight_no ? (UV ? `<span class="pill knpill">✦ Asoschi a’zo #${me.knight_no}</span>` : `<span class="pill knpill">♞ Birinchi ritsar #${me.knight_no}</span>`) : ''}
     <div class="small">${esc([me.major, me.year && me.year + '-kurs'].filter(Boolean).join(' · ') || 'Yo‘nalish ko‘rsatilmagan')}</div>
     ${interests ? `<div class="chips">${interests}</div>` : ''}
@@ -2241,13 +2241,83 @@ function warBanner() {
   const me = w.me, top = w.board[0];
   return `<button class="cdown warban" data-tab="qorjang"><span class="ci" aria-hidden="true">❄️</span><span class="ct"><span class="cl">Fakultetlar qor jangi · ${warLeft(w.end)}</span><b>${me ? (top.points ? `${esc(me.team)} — ${me.place}-o‘rinda` : `Jamoangiz: ${esc(me.team)}`) : (top.points ? `Yetakchi: ${esc(top.team)}` : 'Hamma 0 dan boshlayapti')}</b></span><span class="cn"><b>${me ? me.left : '🏆'}</b>${me ? 'qor' : ''}</span></button>`;
 }
-// ---------- Millat Umidi Chess Crown (demo: o'yin hozircha sahifaning o'zida, serverga ulanmagan)
+// ---------- Millat Umidi Chess Crown: 6 fakultet, har talaba bitta dona, har jamoada bitta yashirin shoh
+S.cc = undefined; S.ccRes = null;
+const CC_I = { farzin: '♛', rux: '♜', fil: '♝', ot: '♞', piyoda: '♟', shoh: '♚' };
+const CC_N = { farzin: 'Farzin', rux: 'Rux', fil: 'Fil', ot: 'Ot', piyoda: 'Piyoda', shoh: 'Shoh' };
+const ccFmt = (x) => String(x).replace('.', ',');
+const ccDay = (d) => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${+m[2]}-${['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'][+m[1] - 1]}` : ''; };
+async function loadChess() { try { S.cc = await api('/api/chess'); } catch (e) { if (S.cc === undefined) S.cc = null; } }
+function ccStatus(c) {
+  if (!c) return 'Fakultetlar shaxmat chempionati';
+  if (c.status === 'ended') return c.champion ? `Chempion: ${c.champion.team}` : 'Chempionat yakunlandi';
+  if (c.status === 'soon') return `${ccDay(c.start)}, 08:00 da start · hozir qo‘shiling`;
+  if (c.status === 'closed') return 'Bugungi partiya yakunlandi · ertaga 08:00';
+  return 'Partiya davom etmoqda · 08:00–22:00';
+}
 function ccBanner() {
-  return `<button class="cdown" data-tab="chess"><span class="ci" aria-hidden="true">♛</span><span class="ct"><span class="cl">Fakultetlar shaxmat chempionati · demo</span><b>Millat Umidi Chess Crown</b></span><span class="cn"><b>6</b>jamoa</span></button>`;
+  const c = S.cc;
+  const chips = c && c.board ? `<span style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px">${c.board.map((b) => `<span style="display:flex;justify-content:space-between;gap:4px;padding:4px 8px;border-radius:10px;border:1px solid var(--line);${b.out ? 'opacity:.45;' : ''}${c.me && c.me.team === b.team ? 'border-color:var(--gold);' : ''}"><b style="font-size:13px">${esc(b.team)}</b><b style="font-size:13px">${ccFmt(b.points)}</b></span>`).join('')}</span>` : '';
+  return `<button class="cdown" data-tab="chess" style="flex-direction:column;align-items:stretch"><span style="display:flex;align-items:center;gap:12px"><span class="ci" aria-hidden="true">♛</span><span class="ct"><span class="cl">${esc(ccStatus(c))}</span><b>Millat Umidi Chess Crown</b></span><span class="cn"><b>${c && c.me && c.me.piece ? CC_I[c.me.piece] : '♚'}</b>${c && c.me && c.me.piece ? 'donang' : 'tablo'}</span></span>${chips}</button>`;
 }
 function viewChess() {
-  return head('Chess Crown') + `<iframe src="/chess-crown/?embed=1" title="Millat Umidi Chess Crown" style="display:block;width:100%;height:max(640px,calc(100svh - 150px));border:0;border-radius:18px;background:transparent" loading="lazy"></iframe>`;
+  const c = S.cc;
+  if (c === undefined) return head('Chess Crown') + '<div class="skeleton" style="height:320px"></div>';
+  if (!c) return head('Chess Crown') + '<div class="glass box"><p class="small">Yuklab bo‘lmadi. Qayta urinib ko‘ring.</p></div>';
+  const me = c.me, live = c.status === 'live';
+  const rows = c.board.map((b, i) => `<div class="wrow${me && me.team === b.team ? ' me' : ''}"><span class="wn">${i === 0 && b.points ? '🏆' : i + 1}</span><span class="wt">${esc(b.team)}<i>${b.joined} o‘yinchi${live ? ` · bugun ${b.alive} tirik · ${b.out ? (b.playing ? 'shohi yiqildi' : 'o‘yinchi yo‘q') : 'shoh tirik'}` : ''}${b.mates ? ` · ${b.mates} mat` : ''}</i></span><b class="wa">${ccFmt(b.points)}</b></div>`).join('');
+  let mine;
+  if (!TG_ID) mine = '<p class="small">O‘ynash uchun ilovani Telegram orqali oching.</p>';
+  else if (!me || !me.joined) mine = me && me.team
+    ? `<p class="small" style="margin:0 0 10px">Sizning jamoangiz: <b>${esc(me.team)}</b>. Qo‘shilsangiz, ${live ? 'darhol' : '08:00 da'} tasodifiy dona olasiz.</p><button class="primary" data-act="ccjoin" style="width:100%">♛ Chempionatga qo‘shilish</button>`
+    : '<p class="small" style="margin:0 0 10px">Jamoangiz yo‘nalishingizga qarab belgilanadi: BA, BM, TM, AAF, ELT yoki IT.</p><button class="primary" data-tab="profil" style="width:100%">Yo‘nalishni tanlash</button>';
+  else {
+    const pc = me.piece;
+    mine = `<div style="display:flex;gap:14px;align-items:center"><div style="font-size:52px;line-height:1;width:72px;height:72px;display:grid;place-items:center;border-radius:18px;border:1px solid var(--line-2);background:var(--glass-2)">${pc ? CC_I[pc] : '⏳'}</div>
+      <div><b style="font-size:19px">${pc ? CC_N[pc] : (c.status === 'ended' ? 'Chempionat yakunlandi' : 'Donangiz 08:00 da beriladi')}</b><p class="small" style="margin:2px 0 0">Jamoa: <b>${esc(me.team)}</b> · duel kodingiz: <b>${esc(me.code)}</b>${pc ? `<br>${me.alive ? 'Siz o‘yindasiz' : 'Siz bugun o‘yindan chiqdingiz'}` : ''}</p></div></div>
+      ${pc === 'shoh' ? '<p class="small" style="margin:10px 0 0">Siz shohsiz. Buni hech kim bilmaydi, sir saqlang: duelda yutqazsangiz, jamoangizga mat bo‘ladi.</p>' : ''}`;
+  }
+  const myTeam = me && me.joined ? c.board.find((b) => b.team === me.team) : null;
+  const low = live && myTeam && !myTeam.out && myTeam.playing && myTeam.alive < myTeam.playing * 0.75
+    ? `<div class="glass box"><div class="label">⚠️ ${esc(myTeam.team)} jamoasida donalar kamaydi</div><p class="small">Bugun ${myTeam.playing - myTeam.alive} ta dona chiqdi. Do‘stlaringizni chaqiring: yangi kelganlar chiqib ketgan donalarning o‘rnini oladi.</p><button class="primary" data-act="ccinvite" style="width:100%;margin-top:10px">📣 Do‘stlarni chaqirish</button></div>` : '';
+  const canDuel = live && me && me.joined && me.piece && me.alive && myTeam && !myTeam.out;
+  const duel = `<div class="glass box"><div class="label">⚔️ Duel</div><p class="small" style="margin:0 0 10px">Boshqa fakultetdagi tanishingizning @username’i yoki duel kodini yozing. Kuchli dona yutadi, yutqazgan chiqadi, teng bo‘lsa ikkalasi ham chiqadi. Shoh duelda doim yutqazadi.</p>
+    ${canDuel ? '<form id="ccduel" style="display:flex;gap:8px"><input name="t" placeholder="@username yoki #KOD" autocomplete="off" aria-label="Raqibning username yoki kodi" style="flex:1;min-width:0"><button class="primary" type="submit">Duel!</button></form>' : `<p class="small"><i>${!live ? esc(ccStatus(c)) : !me || !me.joined ? 'Avval chempionatga qo‘shiling.' : myTeam && myTeam.out ? 'Jamoangiz shohi bugun yiqilgan. Ertaga 08:00 da yangi partiya.' : 'Siz bugun o‘yindan chiqqansiz.'}</i></p>`}
+    ${S.ccRes ? `<div class="glass" style="margin-top:10px;padding:10px 12px;border-radius:12px">${S.ccRes}</div>` : ''}</div>`;
+  const feed = (c.feed || []).map((f) => `<div class="wf"><b>${esc(f.a_team)}</b> ⚔️ <b>${esc(f.b_team)}</b> <span>${f.mate ? `♚ MAT — ${esc(f.mate)} shohi yiqildi` : f.result === 'draw' ? 'teng: ikkalasi chiqdi' : 'bittasi chiqdi'}</span></div>`).join('') || '<p class="small">Bugun hali duel bo‘lmadi.</p>';
+  const champ = c.status === 'ended' && c.champion ? `<div class="glass box" style="text-align:center"><div style="font-size:40px">🏆</div><b style="font-size:20px">${esc(c.champion.team)} — Millat Umidi Chess Crown chempioni</b><p class="small">G‘olib jamoa a’zolari profilida ♛ Chess Crown belgisi paydo bo‘ldi.</p></div>` : '';
+  return head('Chess Crown') + champ + `<div class="glass box"><div class="schhead"><div class="label" style="margin:0">♛ Millat Umidi Chess Crown</div><span class="small">${esc(ccStatus(c))}</span></div>
+    <p class="small" style="margin:6px 0 10px">Har bir mat +1 ochko. Mat qo‘ymay, shohini kun oxirigacha (22:00) saqlab qolgan jamoa +0,5. Jahon toji hal bo‘lgan kun — final.</p>${rows}</div>
+    <div class="glass box"><div class="label">Mening donam</div>${mine}</div>${low}${duel}
+    <div class="glass box"><div class="label">Bugungi duellar</div>${feed}</div>
+    <div class="glass box"><div class="label">♟ Shaxmatni yaxshi ko‘rasizmi?</div><p class="small" style="margin:0 0 10px">UniVoice’dagi <b>Chess Club</b>’ga a’zo bo‘ling: klub turnir va uchrashuvlari haqida bot o‘zi xabar beradi, har bir qatnashgan tadbiringiz uchun <b>+5 ball</b>. Klub yangiliklari: <a href="https://t.me/MU_chess" target="_blank" rel="noopener">t.me/MU_chess</a></p><button class="btn" data-tab="klublar" style="width:100%">🏛 Klublarni ko‘rish</button></div>`;
 }
+async function ccJoin() {
+  try { const r = await api('/api/chess/join', { method: 'POST', body: { uid } }); toast(r.piece ? `Siz ${r.team} jamoasidasiz: ${CC_I[r.piece]} ${CC_N[r.piece]}` : `Siz ${r.team} jamoasidasiz. Donangiz 08:00 da beriladi`); await loadChess(); render(); }
+  catch (e) { toast(e.message); }
+}
+async function ccDuel(form) {
+  const t = form.t.value.trim(); if (!t) return;
+  const btn = form.querySelector('button'); btn.disabled = true;
+  try {
+    const r = await api('/api/chess/duel', { method: 'POST', body: { uid, target: t } });
+    const mine = `${CC_I[r.mine]} ${CC_N[r.mine]}`, theirs = `${CC_I[r.theirs]} ${CC_N[r.theirs]}`;
+    S.ccRes = r.mate && r.theirs === 'shoh' ? `<b>♚ MAT!</b> Raqib ${esc(r.their_team)} shohi ekan! Jamoangizga +1 ochko.`
+      : r.mate ? `<b>Siz shoh edingiz va yutqazdingiz.</b> Jamoangiz bugungi partiyadan chiqdi.`
+      : r.result === 'win' ? `<b>✅ Yutdingiz!</b> Raqib: ${theirs} (${esc(r.their_team)}), siz: ${mine}. U o‘yindan chiqdi.`
+      : r.result === 'lose' ? `<b>❌ Yutqazdingiz.</b> Raqib: ${theirs} (${esc(r.their_team)}), siz: ${mine}. Bugun o‘yindan chiqdingiz.`
+      : `<b>⚖️ Kuchlar teng</b> (${mine} va ${theirs}). Ikkalangiz ham chiqdingiz.`;
+    await loadChess(); render();
+  } catch (e) { toast(e.message); btn.disabled = false; }
+}
+function ccInvite() {
+  const team = S.cc && S.cc.me && S.cc.me.team;
+  const link = `https://t.me/${BOT_NAME}?start=chess`;
+  const text = `♛ Millat Umidi Chess Crown! ${team ? team + ' jamoasiga yordam kerak — ' : ''}qo‘shil, donangni ol 👉`;
+  const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+  if (TG && TG.openTelegramLink) TG.openTelegramLink(url); else copyText(text + '\n' + link).then((ok) => toast(ok ? 'Nusxalandi — guruh chatiga yuboring' : 'Nusxalab bo‘lmadi'));
+}
+document.addEventListener('submit', (e) => { if (e.target && e.target.id === 'ccduel') { e.preventDefault(); ccDuel(e.target); } });
 function viewQorjang() {
   const w = S.war;
   if (w === undefined) return head('Qor jangi') + '<div class="skeleton" style="height:320px"></div>';
@@ -2351,7 +2421,7 @@ function setSnow() {
 function viewKoproq() {
   const light = document.documentElement.getAttribute('data-theme') === 'light';
   const rows = [
-    ['chess', '♛', 'Chess Crown', 'Fakultetlar shaxmat chempionati · demo'],
+    ['chess', '♛', 'Chess Crown', 'Fakultetlar shaxmat chempionati'],
     ['qorjang', '❄️', 'Qor jangi', 'Fakultetlar musobaqasi · qor erigunicha'],
     ['kalendar', '📅', 'Kalendar', 'Bayramlar, dam olish kunlari, sessiya'],
     ['karyera', '💼', 'Karyera', 'MUU Career vakansiyalari · mos ish haqida xabar'],
@@ -2971,6 +3041,8 @@ document.addEventListener('click', async (e) => {
   if (d.schday) { S.schDay = +d.schday; render(); return; }
   if (d.schedit) return schSheet(((S.sch && S.sch.schedule && S.sch.schedule.items) || []).find((x) => x.id == d.schedit));
   if (d.act === 'schadd') return schSheet();
+  if (d.act === 'ccjoin') return ccJoin();
+  if (d.act === 'ccinvite') return ccInvite();
   if (d.act === 'warthrow') return warThrow(t);
   if (d.act === 'warinvite') return warInvite();
   if (d.oppcat !== undefined) { S.oppCat = d.oppcat; S.oppOpen = null; S.opp = undefined; render(); loadOpps().then(render); return; }
@@ -3041,8 +3113,8 @@ document.addEventListener('submit', async (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('.scrim')) { const req = !$('[data-close]'); if (!req) closeSheet(); } });
 
 async function refresh() {
-  if (S.tab === 'chess') return; // Chess Crown o'z sahifasida ishlaydi: qayta chizilsa o'yin boshidan boshlanib ketardi
-  if (S.tab === 'ovoz') await Promise.all([loadProblems(), loadStats(), loadEvents()]);
+  if (S.tab === 'ovoz') await Promise.all([loadProblems(), loadStats(), loadEvents(), UV ? loadChess() : null]);
+  else if (S.tab === 'chess') await loadChess();
   else if (S.tab === 'tadbirlar') await (S.tadSeg === 'imkon' ? loadOpps() : loadEvents());
   else if (S.tab === 'odamlar') await loadPeople();
   else if (S.tab === 'market') await loadMarket();
@@ -3067,7 +3139,7 @@ function startApp() {
 }
 const boot = async () => {
   render();
-  await Promise.all([checkAdmin(), loadMe(), loadStats(), loadProblems(), UV ? loadCalendar() : null, UV ? loadWar() : null]);
+  await Promise.all([checkAdmin(), loadMe(), loadStats(), loadProblems(), UV ? loadCalendar() : null, UV ? loadWar() : null, UV ? loadChess() : null]);
   if (UV) setSnow();
   render();
   let guestMode = false; try { guestMode = sessionStorage.getItem('uv_guest') === '1'; } catch (e) {}
@@ -3087,6 +3159,7 @@ const boot = async () => {
     clubSheet(clubLinkId);
   }
   else if (want === 'imkon' || sp === 'imkon') { S.tab = 'tadbirlar'; S.tadSeg = 'imkon'; render(); await loadOpps(); render(); }
+  else if (want === 'chess' || sp === 'chess') { S.tab = 'chess'; render(); await loadChess(); render(); }
   else if (want === 'qorjang' || sp === 'qorjang') { S.tab = 'qorjang'; render(); await loadWar(); render(); }
   else if (want === 'kalendar' || sp === 'kalendar') { S.tab = 'kalendar'; render(); await loadSchedule(); render(); }
   else if (want === 'post') { S.tab = 'ovoz'; render(); if (needProfile(() => newProblemSheet())) newProblemSheet(); }
@@ -3096,7 +3169,7 @@ const boot = async () => {
   else if (want === 'bolim' && S.head) { S.tab = 'bolim'; await loadHead(); render(); }
   else if (want === 'jamoa') { S.tab = 'jamoa'; await loadTeamData(); render(); }
   else if ((want === 'profil' || sp === 'profil') && !S.offline) { store.set('bk_welcome', '1'); profileSheet(false); }
-  if (!S.offline && !sp.startsWith('job_') && !clubLinkId && !jobLink && want !== 'profil' && want !== 'post' && want !== 'kalendar' && want !== 'qorjang' && sp !== 'qorjang' && want !== 'imkon' && sp !== 'imkon' && sp !== 'profil') {
+  if (!S.offline && !sp.startsWith('job_') && !clubLinkId && !jobLink && want !== 'profil' && want !== 'post' && want !== 'kalendar' && want !== 'qorjang' && sp !== 'qorjang' && want !== 'chess' && sp !== 'chess' && want !== 'imkon' && sp !== 'imkon' && sp !== 'profil') {
     const next = () => { if (!store.get('bk_welcome') && profileEmpty(S.me)) welcomeSheet(); else if (!S.me) profileSheet(true); };
     if (!store.get('bk_onb')) onboardSheet(next); else next();
   }
