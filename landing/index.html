@@ -3041,6 +3041,7 @@ document.addEventListener('submit', async (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('.scrim')) { const req = !$('[data-close]'); if (!req) closeSheet(); } });
 
 async function refresh() {
+  if (S.tab === 'chess') return; // Chess Crown o'z sahifasida ishlaydi: qayta chizilsa o'yin boshidan boshlanib ketardi
   if (S.tab === 'ovoz') await Promise.all([loadProblems(), loadStats(), loadEvents()]);
   else if (S.tab === 'tadbirlar') await (S.tadSeg === 'imkon' ? loadOpps() : loadEvents());
   else if (S.tab === 'odamlar') await loadPeople();

@@ -268,6 +268,7 @@ function vProfil(){
     <div class="box"><p class="small">"Chess Crown" Davra tepasidagi tablodan ochiladi. Profilda yo’nalishingiz to’g’ri ko’rsatilgan bo’lishi kerak: jamoangiz shunga qarab belgilanadi.</p></div>`;
 }
 function render(){
+  try{localStorage.setItem('cc_demo_v1',JSON.stringify(S))}catch(e){}
   $('scr').innerHTML=S.tab==='davra'?vDavra():S.tab==='shoh'?vShoh():vProfil();
   document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
   $('friends').innerHTML=S.pl.filter(p=>p.id&&p.team!==me().team).filter((p,i)=>i%7===0).slice(0,10)
@@ -289,7 +290,7 @@ document.addEventListener('click',e=>{
   render();
 });
 document.addEventListener('submit',e=>{if(e.target.id==='duelF'){e.preventDefault();duel($('duelIn').value)}});
-function start(d){if(d&&d.S&&d.S.pl){S=d.S}else fresh();if(document.documentElement.classList.contains('embed'))S.tab='shoh';render()}
+function start(d){let saved=null;try{saved=JSON.parse(localStorage.getItem('cc_demo_v1')||'null')}catch(e){}if(d&&d.S&&d.S.pl){S=d.S}else if(saved&&saved.pl){S=saved}else fresh();if(document.documentElement.classList.contains('embed'))S.tab='shoh';render()}
 window.claude?.hot?.snapshot?.(()=>({S}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
