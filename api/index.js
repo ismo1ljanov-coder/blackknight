@@ -748,6 +748,17 @@ async function tgWebhook(req) {
       return json({ ok: true });
     }
     if (text.startsWith('/start')) await q(`INSERT INTO bot_starts (user_id) VALUES ($1) ON CONFLICT (user_id) DO UPDATE SET last_at=now() RETURNING 1 x`, [me]).catch(() => {});
+    // Chess Crown: t.me/<bot>?start=chess opens the game; an admin's /chess_final declares the champion.
+    if (/^\/start\s+chess/.test(text)) {
+      await tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', reply_markup: ccAppKb('♛ Chess Crown’ga kirish'),
+        text: '♛ <b>Millat Umidi Chess Crown</b>\n\n6 fakultet — 6 jamoa. Har bir talaba bitta shaxmat donasi, har jamoada bitta yashirin shoh.\n\nTanishingni uchratsang, uning @username’i yoki kodini kiritib duelga chaqir: kuchli dona yutadi. Raqib shohini topsang — mat, jamoangga +1 ochko 👇' });
+      return json({ ok: true });
+    }
+    if (text.trim() === '/chess_final' && (await q('SELECT 1 x FROM admins WHERE user_id=$1 AND scope IS NULL', [me])).rowCount) {
+      const ch = await ccFinish();
+      await tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', text: `🏆 Chess Crown yakunlandi. Chempion: <b>${esc(ch.team)}</b> (${String(ch.points).replace('.', ',')} ochko). G‘olib jamoa a’zolariga ♛ belgisi berildi.` });
+      return json({ ok: true });
+    }
     // Faculty snow war invite: t.me/<bot>?start=jang_<tgid>
     const jm = text.match(/^\/start\s+jang_(\d+)/);
     if (jm) {
@@ -2239,6 +2250,8 @@ async function route(req) {
     await q('INSERT INTO opp_subs (user_id, cats, updated_at) VALUES ($1,$2,now()) ON CONFLICT (user_id) DO UPDATE SET cats=$2, updated_at=now() RETURNING 1 x', [body.uid, cats]);
     return json({ ok: true, cats });
   }
+  if (p.startsWith('/api/chess')) { const r = await chessRoute(p, m, body, uid, tu); if (r) return r; }
+  if (p === '/api/admin/chess/finish' && m === 'POST') { if (!admin) return bad('Ruxsat yo‘q', 403); return json({ champion: await ccFinish() }); }
   // ---- faculty snow war
   if (p === '/api/snowwar' && m === 'GET') {
     const end = await warEnd(); const board = await warBoard();
@@ -2980,6 +2993,210 @@ function warInviteUrl(tgId, team, place) {
   const text = `❄️ Fakultetlar qor jangi boshlandi! ${team} jamoasiga yordamga kel — qor ot 👉`;
   return `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
 }
+// ---- Millat Umidi Chess Crown (Dec 2026). Six faculties = six teams; every player gets a random piece
+// (per 20 players: 1 farzin, 2 rux, 2 fil, 2 ot, the rest piyoda) and each team has ONE hidden shoh that only
+// its holder knows. Players duel by @username or code: the stronger piece wins, the loser leaves today's game,
+// equal strength — both leave; a shoh always loses, and losing it is MAT: that team is out for the day and the
+// winner's team gets +1. A team that mated nobody but kept its shoh until 22:00 gets +0.5. New players take a
+// freed piece of their team. Each day (08:00) is a new game: everyone is back, pieces are dealt again.
+// The day the world title is decided is the final: an admin sends /chess_final and the top team wins.
+const CC_TEAMS = ['BA', 'BM', 'TM', 'AAF', 'ELT', 'IT'];
+const CC_POWER = { farzin: 9, rux: 5, fil: 3, ot: 3, piyoda: 1, shoh: 0 };
+const CC_NAME = { farzin: 'Farzin', rux: 'Rux', fil: 'Fil', ot: 'Ot', piyoda: 'Piyoda', shoh: 'Shoh' };
+const CC_ICON = { farzin: '♛', rux: '♜', fil: '♝', ot: '♞', piyoda: '♟', shoh: '♚' };
+const CC_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ccPiece = (p) => `${CC_ICON[p] || ''} ${CC_NAME[p] || p}`;
+function ccNow() {
+  const t = new Date(Date.now() + 5 * 3600e3); // Asia/Tashkent, no DST
+  return { day: t.toISOString().slice(0, 10), hour: t.getUTCHours() };
+}
+async function ccSetting(key) { return ((await q('SELECT value FROM settings WHERE key=$1', [key])).rows[0] || {}).value || null; }
+async function ccState() {
+  const { day, hour } = ccNow();
+  const start = (await ccSetting('cc_start_day')) || '2026-12-09';
+  const champ = await ccSetting('cc_champion');
+  const started = day > start || (day === start && hour >= 8);
+  const closed = !!(await ccSetting('cc_closed_' + day));
+  const live = !champ && started && hour >= 8 && hour < 22 && !closed;
+  return { day, hour, start, started, live, closed, ended: !!champ, champion: champ ? JSON.parse(champ) : null };
+}
+function ccDeal(n) {
+  const k = Math.ceil(n / 20), set = ['shoh'];
+  for (let i = 0; i < k; i++) set.push('farzin', 'rux', 'rux', 'fil', 'fil', 'ot', 'ot');
+  while (set.length < n) set.push('piyoda');
+  const out = set.slice(0, n);
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+// Deals today's game once (the first request or cron tick after 08:00 claims it).
+async function ccEnsureDay(st) {
+  if (!st.live) return;
+  if ((await q('SELECT 1 x FROM cc_teams WHERE day=$1 LIMIT 1', [st.day])).rowCount) return;
+  const claim = await q("INSERT INTO settings (key,value) VALUES ($1,'1') ON CONFLICT (key) DO NOTHING RETURNING 1 x", ['cc_dealt_' + st.day]);
+  if (!claim.rowCount) return;
+  try {
+    for (const team of CC_TEAMS) {
+      const ids = (await q('SELECT user_id FROM cc_players WHERE team=$1', [team])).rows.map((r) => r.user_id);
+      const pieces = ccDeal(ids.length);
+      if (ids.length) await q(`UPDATE cc_players p SET piece=v.piece, alive=true, taken=false, day=$1
+        FROM (SELECT unnest($2::text[]) uid, unnest($3::text[]) piece) v WHERE p.user_id=v.uid RETURNING 1 x`, [st.day, ids, pieces]);
+      await q('INSERT INTO cc_teams (day, team, out) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [st.day, team, ids.length === 0]);
+    }
+  } catch (e) { await q('DELETE FROM settings WHERE key=$1 RETURNING 1 x', ['cc_dealt_' + st.day]).catch(() => {}); throw e; }
+}
+// 22:00 (or the final): teams that mated nobody and kept their shoh get +0.5.
+async function ccCloseDay(day) {
+  const claim = await q("INSERT INTO settings (key,value) VALUES ($1,'1') ON CONFLICT (key) DO NOTHING RETURNING 1 x", ['cc_closed_' + day]);
+  if (!claim.rowCount) return false;
+  await q('UPDATE cc_teams SET points=points+0.5 WHERE day=$1 AND NOT out AND mates=0 RETURNING 1 x', [day]);
+  return true;
+}
+async function ccBoard() {
+  const { day } = ccNow();
+  const rows = (await q(`SELECT t.team,
+      (SELECT count(*) FROM cc_players p WHERE p.team=t.team)::int joined,
+      (SELECT count(*) FROM cc_players p WHERE p.team=t.team AND p.day=$1 AND p.alive)::int alive,
+      (SELECT count(*) FROM cc_players p WHERE p.team=t.team AND p.day=$1)::int playing,
+      coalesce((SELECT sum(points) FROM cc_teams c WHERE c.team=t.team), 0)::float points,
+      coalesce((SELECT sum(mates) FROM cc_teams c WHERE c.team=t.team), 0)::int mates,
+      coalesce((SELECT out FROM cc_teams c WHERE c.team=t.team AND c.day=$1), false) out,
+      coalesce((SELECT sum(wins) FROM cc_players p WHERE p.team=t.team), 0)::int wins
+    FROM unnest($2::text[]) t(team)`, [day, CC_TEAMS])).rows;
+  return rows.sort((a, b) => b.points - a.points || b.mates - a.mates || b.wins - a.wins);
+}
+async function ccTeamOf(uid) {
+  const u = (await q('SELECT major FROM users WHERE id=$1', [uid])).rows[0];
+  return u ? facultyOf(u.major) : null;
+}
+async function ccPlayers(team) { return (await q('SELECT user_id FROM cc_players WHERE team=$1', [team])).rows.map((r) => r.user_id); }
+async function ccTell(ids, text, kb) {
+  for (const id of ids) {
+    if (!id.startsWith('tg')) continue;
+    await tg('sendMessage', { chat_id: id.slice(2), text, parse_mode: 'HTML', reply_markup: kb || openKb() }).catch(() => {});
+  }
+}
+const ccAppUrl = () => (WEBAPP_URL ? WEBAPP_URL.replace(/[?#].*$/, '') + '?open=chess' : '');
+const ccAppKb = (label) => (WEBAPP_URL ? { inline_keyboard: [[{ text: label || '♛ Chess Crown', web_app: { url: ccAppUrl() } }]] } : undefined);
+async function ccLowCheck(day, team) {
+  const r = (await q(`SELECT (SELECT count(*) FROM cc_players WHERE team=$2 AND day=$1)::int n,
+      (SELECT count(*) FROM cc_players WHERE team=$2 AND day=$1 AND alive)::int a`, [day, team])).rows[0];
+  if (!r.n || r.a >= r.n * 0.75) return;
+  const t = await q('UPDATE cc_teams SET low_sent=true WHERE day=$1 AND team=$2 AND NOT low_sent AND NOT out RETURNING 1 x', [day, team]);
+  if (!t.rowCount) return;
+  const share = `https://t.me/share/url?url=${encodeURIComponent(`https://t.me/${BOT_USERNAME}?start=chess`)}&text=${encodeURIComponent(`${team} jamoasiga yordam kerak! Millat Umidi Chess Crown'ga qo'shil ♛`)}`;
+  await ccTell(await ccPlayers(team), `⚠️ <b>${team} jamoasida donalar kamaydi!</b>\n\nBugun ${r.n - r.a} ta dona o‘yindan chiqdi. Do‘stlaringizni chaqiring: yangi kelganlar chiqib ketgan donalarning o‘rnini oladi.`,
+    { inline_keyboard: [[{ text: '📣 Do‘stlarni chaqirish', url: share }], ...(WEBAPP_URL ? [[{ text: '♛ Chess Crown', web_app: { url: ccAppUrl() } }]] : [])] });
+}
+async function ccMate(day, team, by) {
+  const o = await q('UPDATE cc_teams SET out=true WHERE day=$1 AND team=$2 AND NOT out RETURNING 1 x', [day, team]);
+  if (!o.rowCount) return false;
+  await q('UPDATE cc_teams SET mates=mates+1, points=points+1 WHERE day=$1 AND team=$2 RETURNING 1 x', [day, by]);
+  const left = (await q('SELECT count(*)::int n FROM cc_teams WHERE day=$1 AND NOT out', [day])).rows[0].n;
+  await ccTell(await ccPlayers(team), `♚ <b>MAT! ${team} shohi yiqildi.</b>\n\nJamoangiz bugungi partiyadan chiqdi. Ertaga 08:00 da yangi partiya — hamma qaytadi, donalar qaytadan beriladi.`, ccAppKb());
+  await ccTell(await ccPlayers(by), `♛ <b>MAT! ${by} jamoasi ${team} shohini yiqitdi: +1 ochko!</b>\n\nBugun ${left} ta shoh qoldi.`, ccAppKb());
+  if (left <= 1) await ccCloseDay(day);
+  return true;
+}
+async function ccFinish() {
+  const st = await ccState();
+  if (st.ended) return st.champion;
+  if ((await q('SELECT 1 x FROM cc_teams WHERE day=$1 LIMIT 1', [st.day])).rowCount) await ccCloseDay(st.day);
+  const board = await ccBoard(); const w = board[0];
+  const champ = { team: w.team, points: w.points, at: new Date().toISOString() };
+  await q("INSERT INTO settings (key,value) VALUES ('cc_champion',$1) ON CONFLICT (key) DO NOTHING RETURNING 1 x", [JSON.stringify(champ)]);
+  await q(`UPDATE users SET badges = array_append(coalesce(badges, '{}'), 'chess1')
+    WHERE id IN (SELECT user_id FROM cc_players WHERE team=$1) AND NOT (coalesce(badges, '{}') @> ARRAY['chess1']) RETURNING 1 x`, [w.team]);
+  const top = board.map((b, i) => `${i + 1}. ${b.team} — ${String(b.points).replace('.', ',')} ochko`).join('\n');
+  await ccTell(await ccPlayers(w.team), `🏆 <b>Tabriklaymiz! ${w.team} — Millat Umidi Chess Crown chempioni!</b>\n\nProfilingizga ♛ <b>Chess Crown</b> belgisi qo‘shildi.\n\n${top}`, ccAppKb('🏆 Natijalar'));
+  return champ;
+}
+// Cron (campaign-queue, every 5 min): deal the morning game, close the evening one.
+async function chessTick() {
+  const st = await ccState();
+  if (st.ended) return { cc: 'ended' };
+  if (st.live) { await ccEnsureDay(st); return { cc: 'live' }; }
+  if (st.started && st.hour >= 22 && (await q('SELECT 1 x FROM cc_teams WHERE day=$1 LIMIT 1', [st.day])).rowCount) return { cc: 'closed', now: await ccCloseDay(st.day) };
+  return { cc: 'idle' };
+}
+async function chessRoute(p, m, body, uid, tu) {
+  if (p === '/api/chess' && m === 'GET') {
+    const st = await ccState(); await ccEnsureDay(st);
+    let me = null;
+    if (tu && tu.id) {
+      const r = (await q('SELECT team, code, piece, alive, day, wins FROM cc_players WHERE user_id=$1', [uid])).rows[0];
+      if (r) me = { team: r.team, code: '#' + r.code, wins: r.wins, piece: r.day === st.day ? r.piece : null, alive: r.day === st.day ? r.alive : null };
+      else me = { team: await ccTeamOf(uid), joined: false };
+      if (r) me.joined = true;
+    }
+    const feed = (await q(`SELECT d.result, d.a_team, d.b_team, d.mate, d.created_at FROM cc_duels d WHERE d.day=$1 ORDER BY d.id DESC LIMIT 12`, [st.day])).rows;
+    return json({ status: st.ended ? 'ended' : st.live ? 'live' : !st.started ? 'soon' : 'closed', day: st.day, start: st.start, champion: st.champion, board: await ccBoard(), me, feed });
+  }
+  if (p === '/api/chess/join' && m === 'POST') {
+    if (!(tu && tu.id)) return bad('O‘ynash uchun ilovani Telegram orqali oching', 401);
+    if (!(await userExists(uid))) return bad('Avval profilni to‘ldiring', 401);
+    const team = await ccTeamOf(uid);
+    if (!team) return bad('Profilda yo‘nalishingizni tanlang: BA, BM, TM, AAF, ELT yoki IT. Jamoangiz shunga qarab belgilanadi.');
+    const st = await ccState();
+    if (st.ended) return bad('Chempionat yakunlangan');
+    let ins = null;
+    for (let i = 0; i < 6 && !ins; i++) {
+      let c = ''; for (let k = 0; k < 4; k++) c += CC_CODE_CHARS[Math.floor(Math.random() * CC_CODE_CHARS.length)];
+      ins = (await q('INSERT INTO cc_players (user_id, team, code) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING code', [uid, team, c]).catch(() => ({ rows: [] }))).rows[0] || null;
+      if (!ins && (await q('SELECT 1 x FROM cc_players WHERE user_id=$1', [uid])).rowCount) return json({ ok: true, already: true });
+    }
+    if (!ins) return bad('Qayta urinib ko‘ring');
+    await ccEnsureDay(st);
+    let piece = null;
+    if (st.live && (await q('SELECT 1 x FROM cc_teams WHERE day=$1 LIMIT 1', [st.day])).rowCount) {
+      const freed = (await q(`UPDATE cc_players SET taken=true WHERE user_id=(SELECT user_id FROM cc_players WHERE team=$1 AND day=$2 AND NOT alive AND NOT taken AND piece<>'shoh' ORDER BY random() LIMIT 1) AND NOT taken RETURNING piece`, [team, st.day])).rows[0];
+      piece = freed ? freed.piece : 'piyoda';
+      await q('UPDATE cc_players SET piece=$2, alive=true, day=$3 WHERE user_id=$1 RETURNING 1 x', [uid, piece, st.day]);
+    }
+    return json({ ok: true, team, code: '#' + ins.code, piece }, 201);
+  }
+  if (p === '/api/chess/duel' && m === 'POST') {
+    if (!(tu && tu.id)) return bad('O‘ynash uchun ilovani Telegram orqali oching', 401);
+    const st = await ccState();
+    if (!st.live) return bad(st.ended ? 'Chempionat yakunlangan' : !st.started ? `O‘yin ${st.start === ccNow().day ? 'bugun' : st.start} soat 08:00 da boshlanadi` : 'Bugungi partiya yakunlangan. Ertaga 08:00 da yangisi boshlanadi.');
+    await ccEnsureDay(st);
+    const me = (await q('SELECT * FROM cc_players WHERE user_id=$1', [uid])).rows[0];
+    if (!me) return bad('Avval chempionatga qo‘shiling');
+    if (me.day !== st.day || !me.piece) return bad('Donangiz hali berilmagan');
+    if (!me.alive) return bad('Siz bugun o‘yindan chiqqansiz. Ertaga 08:00 da yana o‘ynaysiz.');
+    const mt = (await q('SELECT out FROM cc_teams WHERE day=$1 AND team=$2', [st.day, me.team])).rows[0];
+    if (!mt || mt.out) return bad(`${me.team} shohi bugun yiqilgan. Ertangi partiyani kuting.`);
+    const raw = str(body.target, 60).replace(/\s+/g, '');
+    if (!raw) return bad('Raqibning @username yoki kodini yozing');
+    const code = raw.replace(/^#/, '').toUpperCase();
+    let op = /^[A-Z0-9]{4}$/.test(code) ? (await q('SELECT * FROM cc_players WHERE code=$1', [code])).rows[0] : null;
+    if (!op) op = (await q('SELECT p.* FROM cc_players p JOIN users u ON u.id=p.user_id WHERE u.username=$1', [raw.replace(/^@/, '').toLowerCase()])).rows[0];
+    if (!op) return bad('Bunday o‘yinchi topilmadi. U hali chempionatga qo‘shilmagan bo‘lishi mumkin.');
+    if (op.user_id === uid) return bad('O‘zingiz bilan duel qilib bo‘lmaydi');
+    if (op.team === me.team) return bad('O‘z jamoangiz bilan duel qilib bo‘lmaydi');
+    const ot = (await q('SELECT out FROM cc_teams WHERE day=$1 AND team=$2', [st.day, op.team])).rows[0];
+    if (!ot || ot.out) return bad(`${op.team} shohi bugun yiqilgan, ular bugun o‘ynamaydi.`);
+    if (op.day !== st.day || !op.piece) return bad('Bu o‘yinchining donasi hali berilmagan');
+    if (!op.alive) return bad('Bu o‘yinchi bugun o‘yindan chiqqan');
+    const a = CC_POWER[me.piece], b = CC_POWER[op.piece];
+    const losers = a > b ? [op] : a < b ? [me] : [me, op];
+    const dead = [];
+    for (const l of losers) { if ((await q('UPDATE cc_players SET alive=false WHERE user_id=$1 AND alive AND day=$2 RETURNING 1 x', [l.user_id, st.day])).rowCount) dead.push(l); }
+    if (!dead.length) return bad('Qayta urinib ko‘ring');
+    const result = a > b ? 'win' : a < b ? 'lose' : 'draw';
+    if (result === 'win') await q('UPDATE cc_players SET wins=wins+1 WHERE user_id=$1 RETURNING 1 x', [uid]);
+    if (result === 'lose') await q('UPDATE cc_players SET wins=wins+1 WHERE user_id=$1 RETURNING 1 x', [op.user_id]);
+    let mate = null;
+    for (const l of dead) if (l.piece === 'shoh') { const by = l === me ? op.team : me.team; if (await ccMate(st.day, l.team, by)) mate = mate ? mate + ',' + l.team : l.team; }
+    await q('INSERT INTO cc_duels (day, a, b, a_team, b_team, a_piece, b_piece, result, mate) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING 1 x',
+      [st.day, uid, op.user_id, me.team, op.team, me.piece, op.piece, result, mate]);
+    const theirs = result === 'win' ? 'yutqazdingiz va bugungi partiyadan chiqdingiz' : result === 'lose' ? 'yutdingiz! Raqib o‘yindan chiqdi' : 'kuchlar teng chiqdi: ikkalangiz ham chiqdingiz';
+    await ccTell([op.user_id], `⚔️ <b>Sizni duelga chaqirishdi</b> (${me.team} jamoasidan).\n\nRaqib: ${ccPiece(me.piece)}, siz: ${ccPiece(op.piece)} — ${theirs}.`, ccAppKb());
+    for (const t of new Set(dead.map((d) => d.team))) if (!(mate || '').split(',').includes(t)) await ccLowCheck(st.day, t);
+    return json({ ok: true, result, mine: me.piece, theirs: op.piece, their_team: op.team, mate });
+  }
+  return null;
+}
+
 const warAppUrl = () => (WEBAPP_URL ? WEBAPP_URL.replace(/[?#].*$/, '') + '?open=qorjang' : '');
 
 // ---- First snow (Dec 2026): greeting with a «throw a snowball at a friend» share button.
@@ -3626,7 +3843,7 @@ export default {
         if (!ADMIN_KEY || key !== ADMIN_KEY) return bad('forbidden', 403);
         return await announceEvent(+id, new URL(req.url).searchParams.get('to') || '');
       }
-      if (path === '/tg/campaign-queue') { const r = await campaignQueue(); await warNoticeJob().catch(() => {}); return r; }
+      if (path === '/tg/campaign-queue') { const r = await campaignQueue(); await warNoticeJob().catch(() => {}); await chessTick().catch((e) => console.error('chessTick', e)); return r; }
       if (path === '/tg/career') { const c = await careerSync(false).catch((e) => ({ error: String(e) })); const h = await holidayJob().catch((e) => ({ error: String(e) })); const sj = await scheduleJob().catch((e) => ({ error: String(e) })); const op = await oppSync().catch((e) => ({ error: String(e) })); return json({ career: c, holiday: h, schedule: sj, opps: op }); }
       if (path.startsWith('/tg/campaign/')) {
         const [, , , key, kind] = path.split('/');
