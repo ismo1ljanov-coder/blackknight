@@ -2275,6 +2275,8 @@ function viewChess() {
     const pc = me.piece;
     mine = `<div style="display:flex;gap:14px;align-items:center"><div style="font-size:52px;line-height:1;width:72px;height:72px;display:grid;place-items:center;border-radius:18px;border:1px solid var(--line-2);background:var(--glass-2)">${pc ? CC_I[pc] : '⏳'}</div>
       <div><b style="font-size:19px">${pc ? CC_N[pc] : (c.status === 'ended' ? 'Chempionat yakunlandi' : 'Donangiz 08:00 da beriladi')}</b><p class="small" style="margin:2px 0 0">Jamoa: <b>${esc(me.team)}</b> · duel kodingiz: <b>${esc(me.code)}</b>${pc ? `<br>${me.alive ? 'Siz o‘yindasiz' : 'Siz bugun o‘yindan chiqdingiz'}` : ''}</p></div></div>
+      <button class="btn" data-act="ccinvite" style="width:100%;margin-top:12px">📣 Do‘st taklif qilish — jamoangiz kuchayadi</button>
+      <p class="small" style="margin:6px 0 0">Jamoada o‘yinchi qancha ko‘p bo‘lsa, kuchli donalar shuncha ko‘payadi va shohingizni topish qiyinlashadi.</p>
       ${pc === 'shoh' ? '<p class="small" style="margin:10px 0 0">Siz shohsiz. Buni hech kim bilmaydi, sir saqlang: duelda yutqazsangiz, jamoangizga mat bo‘ladi.</p>' : ''}`;
   }
   const myTeam = me && me.joined ? c.board.find((b) => b.team === me.team) : null;
