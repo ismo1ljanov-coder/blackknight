@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess Crown demo · UniVoice</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.png">
+<meta name="claude:search" content="Demo of a chess championship inside a student Mini App: six faculties are six teams, every student gets a random chess piece and one hidden king per team, students duel each other by username or code, and a scoreboard sits at the top of the feed. A phone-shaped app screen sits beside demo controls on a dark blue background with turquoise accents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Fredoka:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday app: the real UniVoice Mini App, mid-game
+   IDEA the app screen itself, with the chess scoreboard pinned on top of Davra
+   PICTURE a phone running the app: Davra with the board, and the Chess Crown screen
+   COLOUR UniVoice night #060a1e, turquoise #3fe3f2, blue #4a8dff, violet #9a6bff
+   TYPE Fredoka for the logo, Manrope for everything else
+   LAYOUT laptop: phone left, demo controls right; phone: app first, controls below */
+:root{color-scheme:dark;--bg:#060a1e;--fg:#eaf2ff;--mut:rgba(234,242,255,.68);--dim:rgba(234,242,255,.5);--tq:#3fe3f2;--bl:#4a8dff;--vi:#9a6bff;--glass:rgba(255,255,255,.05);--glass2:rgba(255,255,255,.09);--line:rgba(120,170,255,.16);--line2:rgba(120,170,255,.3);--red:#ffb4a8;--grn:#a6ecbc;--metal:linear-gradient(135deg,#3fe3f2 0%,#4a8dff 60%,#9a6bff 100%)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(120% 60% at 50% -10%,#142266 0%,#0a1033 45%,#060a1e 100%) fixed,#060a1e;color:var(--fg);font:15px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--tq);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{max-width:1180px;margin:0 auto;padding:22px max(4vw,16px) 8px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;justify-content:space-between}
+.top h1{margin:0;font:800 clamp(24px,3.6vw,34px)/1.1 Manrope;letter-spacing:-.02em}
+.top h1 span{background:var(--metal);-webkit-background-clip:text;background-clip:text;color:transparent}
+.top p{margin:0;color:var(--mut);font-size:13px}
+.wrap{max-width:1180px;margin:0 auto;padding:8px max(4vw,16px) 40px;display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="top">
+  <h1><span>♛ Millat Umidi Chess Crown</span></h1>
+  <p>Demo: ismlar, akkauntlar va sonlar namuna. Haqiqiy botga ulanmagan.</p>
+</header>
+<main class="wrap">
+
+<style>
+.phone{border:1px solid var(--line2);border-radius:30px;height:min(760px,86svh);min-height:560px;display:flex;flex-direction:column;overflow:hidden;background:#070c26;box-shadow:0 0 0 6px #040818}
+.hd{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.hd img{width:34px;height:34px;object-fit:contain}
+.hd .nm{font:600 22px/1 Fredoka,Manrope;color:#fff}
+.hd .nm i{font-style:normal;background:var(--metal);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hd small{display:block;font-size:11.5px;color:var(--mut);margin-top:2px}
+.scr{flex:1;overflow-y:auto;padding:12px}
+.nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);background:rgba(12,18,48,.86)}
+.nav button{border:0;background:none;padding:9px 4px 10px;font-size:12px;color:var(--dim);display:grid;gap:2px;justify-items:center;min-height:52px}
+.nav button b{font-size:18px;line-height:1}
+.nav button.on{color:var(--tq)}
+.box{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px}
+.lbl{font-size:12px;font-weight:700;color:var(--mut);margin:0 0 8px}
+.small{font-size:12.5px;color:var(--mut);margin:0}
+.ban{width:100%;text-align:left;border:1px solid var(--line2);border-radius:18px;padding:12px 14px;margin-bottom:12px;background:linear-gradient(135deg,rgba(63,227,242,.14),rgba(154,107,255,.12))}
+.ban .t{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ban .t b{font-size:14.5px}
+.ban .t span{font-size:12px;color:var(--mut);white-space:nowrap}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.chip{border-radius:12px;padding:6px 8px;background:rgba(6,10,30,.55);border:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:4px}
+.chip b{font-size:13px}.chip span{font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
+.chip.me{border-color:var(--tq)}.chip.out{opacity:.45}
+.post{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:10px}
+.post .who{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700}
+.post .who i{font-style:normal;font-weight:500;color:var(--dim);font-size:12px}
+.post .av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;background:var(--glass2)}
+.post p{margin:6px 0 0;font-size:14px}
+.post .tag{color:var(--tq);font-size:12.5px}
+.post.bot{border-color:rgba(63,227,242,.35)}
+</style>
+<section class="phone" aria-label="UniVoice Mini App">
+  <div class="hd"><img src="/uv-logo.png" alt=""><div><div class="nm">Uni<i>Voice</i></div><small>Millat Umidi University</small></div></div>
+  <div class="scr" id="scr"></div>
+  <nav class="nav">
+    <button data-tab="davra"><b>◎</b>Davra</button>
+    <button data-tab="shoh"><b>♛</b>Chess Crown</button>
+    <button data-tab="profil"><b>☺</b>Profil</button>
+  </nav>
+</section>
+
+<style>
+.side{display:grid;gap:16px}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:18px}
+.card h2{margin:0 0 10px;font-size:17px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:42px;border-radius:12px;border:1px solid var(--line2);background:var(--glass2);padding:8px 14px;font-size:13.5px;font-weight:600}
+.btn:hover{background:rgba(63,227,242,.12)}
+.btn.pri{border:0;background:var(--metal);color:#01061c}
+.tb{width:100%;border-collapse:collapse;font-size:13.5px}
+.tb th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:0 6px 6px}
+.tb td{padding:7px 6px;border-top:1px solid var(--line)}
+.tb td.n{text-align:right;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tb tr.me td:first-child{color:var(--tq);font-weight:700}
+.ok{color:var(--grn)}.bad{color:var(--red)}
+.piece{display:flex;gap:14px;align-items:center}
+.piece .g{font-size:56px;line-height:1;width:70px;height:70px;display:grid;place-items:center;border-radius:18px;background:var(--glass2);border:1px solid var(--line2)}
+.piece b{font-size:20px;display:block}
+.duel{display:flex;gap:8px;margin-top:10px}
+.duel input{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line2);background:rgba(6,10,30,.6);padding:0 12px;font-size:16px}
+.res{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--glass2);font-size:14px}
+.warn{border-color:rgba(255,180,168,.45);background:rgba(255,180,168,.08)}
+.lent{display:grid;gap:6px}
+.lent div{font-size:13px;padding:7px 10px;border-radius:10px;background:rgba(6,10,30,.5)}
+.lent div.k{border-left:3px solid var(--red)}
+.note{font-size:12.5px;color:var(--mut);margin:8px 0 0}
+.code{font-weight:800;color:var(--tq)}
+</style>
+<aside class="side">
+  <div class="card">
+    <h2>Sinab ko'rish uchun tanishlar</h2>
+    <p class="note" style="margin:0 0 8px">Boshqa fakultetdagi talabalar. Ularning @username yoki kodini "Chess Crown" sahifasidagi duel maydoniga yozing.</p>
+    <div id="friends" class="lent"></div>
+  </div>
+  <div class="card">
+    <h2>Demo boshqaruvi</h2>
+    <div class="row">
+      <button class="btn" data-a="join">➕ BA'ga yangi a'zo qo'shildi</button>
+      <button class="btn" data-a="endday">🌙 Kunni yakunlash</button>
+      <button class="btn" data-a="final">🏆 Jahon toji hal bo'ldi</button>
+      <button class="btn" data-a="reset">↺ Qaytadan</button>
+    </div>
+    <p class="note">Haqiqiy ilovada kun, boshqa talabalarning duellari va yangi a'zolar o'zi bo'ladi. Bu tugmalar faqat demo uchun.</p>
+  </div>
+</aside>
+</main>
+
+<script>
+{
+const TEAMS=['BA','BM','TM','AAF','ELT','IT'];
+const SIZE={BA:24,BM:18,TM:14,AAF:16,ELT:12,IT:20};
+const P={farzin:{n:'Farzin',s:'♛',p:9},rux:{n:'Rux',s:'♜',p:5},fil:{n:'Fil',s:'♝',p:3},ot:{n:'Ot',s:'♞',p:3},piyoda:{n:'Piyoda',s:'♟',p:1},shoh:{n:'Shoh',s:'♚',p:0}};
+const FN=['Aziza','Bekzod','Dilnoza','Jasur','Kamola','Laziz','Madina','Nodir','Oydin','Rustam','Sevara','Temur','Umida','Xurshid','Zarina','Shahzod','Feruza','Otabek','Gulnoza','Sardor','Nigora','Islom','Malika','Javohir','Sanjar','Mohira','Doniyor','Ziyoda'];
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const $=id=>document.getElementById(id);
+const fmt=x=>String(x).replace('.',',');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S;
+
+// one king per team; per 20 members: 1 queen, 2 rooks, 2 bishops, 2 knights; the rest pawns
+function deal(n){
+  const k=Math.ceil(n/20),set=['shoh'];
+  for(let i=0;i<k;i++)set.push('farzin','rux','rux','fil','fil','ot','ot');
+  while(set.length<n)set.push('piyoda');
+  return shuffle(set.slice(0,n));
+}
+function code(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='#';for(let i=0;i<4;i++)s+=pick(c);return s}
+function fresh(){
+  const pl=[];let id=0;
+  TEAMS.forEach(t=>{for(let i=0;i<SIZE[t];i++){const nm=id===0?'Siz':`${pick(FN)} ${String.fromCharCode(65+Math.floor(Math.random()*26))}.`;
+    pl.push({id,team:t,name:nm,u:id===0?'siz':(nm.split(' ')[0]+'_'+t.toLowerCase()+i).toLowerCase(),code:code(),piece:'piyoda',alive:true});id++}});
+  S={pl,day:1,tab:'davra',teams:Object.fromEntries(TEAMS.map(t=>[t,{pts:0,out:false,mates:0}])),posts:[],lent:[],res:null,over:false,warned:false};
+  dealAll();
+  post('UniVoice','♚',`<b>Millat Umidi Chess Crown boshlandi!</b> 6 fakultet — 6 jamoa. Har biringizga tasodifiy dona berildi, har jamoada bitta yashirin shoh bor. Kim ekanini faqat shohning o'zi biladi.`,true);
+  for(let i=0;i<4;i++)aiDuel(true);
+}
+function dealAll(){TEAMS.forEach(t=>{const ps=S.pl.filter(p=>p.team===t);const d=deal(ps.length);ps.forEach((p,i)=>{p.piece=d[i];p.alive=true})})}
+const me=()=>S.pl[0];
+const alive=t=>S.pl.filter(p=>p.team===t&&p.alive);
+function post(who,av,h,bot){S.posts.unshift({who,av,h,bot,t:'hozir'});S.posts=S.posts.slice(0,12)}
+function lent(t,k){S.lent.unshift({t,k:!!k});S.lent=S.lent.slice(0,14)}
+
+// stronger piece wins; equal strength — both leave; a king always loses
+function fight(a,b){
+  const x=P[a.piece].p,y=P[b.piece].p;
+  const lose=x>y?[b]:x<y?[a]:[a,b];
+  lose.forEach(l=>{l.alive=false;if(l.piece==='shoh'){const w=l===a?b:a;mate(l.team,w.team)}});
+  return x>y?'a':x<y?'b':'=';
+}
+function mate(team,by){
+  const tm=S.teams[team];if(tm.out)return;tm.out=true;
+  if(by&&by!==team){S.teams[by].pts+=1;S.teams[by].mates++}
+  post('UniVoice','♚',`<b>${team} shohi yiqildi!</b> Matni ${by} qo'ydi: +1 ochko. ${team} bugungi partiyadan chiqdi.`,true);
+  lent(`MAT: ${team} shohi yiqildi (${by} +1)`,true);
+}
+function aiDuel(silent){
+  const live=TEAMS.filter(t=>!S.teams[t].out);if(live.length<2)return;
+  const ta=pick(live),tb=pick(live.filter(t=>t!==ta));
+  let A=alive(ta).filter(p=>p.id!==0&&p.piece!=='shoh'),B=alive(tb).filter(p=>p.id!==0);
+  if(Math.random()<.85)B=B.filter(p=>p.piece!=='shoh');
+  if(!A.length||!B.length)return;
+  const a=pick(A),b=pick(B);fight(a,b);
+  if(!silent)lent(`${ta} va ${tb} o'rtasida duel bo'ldi`);
+}
+function checkLow(){
+  const t=me().team,a=alive(t).length,n=S.pl.filter(p=>p.team===t).length;
+  if(!S.teams[t].out&&a<n*.75&&!S.warned){S.warned=true;lent(`${t} jamoasiga xabar: donalar kamaydi, do'stlaringizni chaqiring`)}
+}
+function endDay(){
+  if(S.over)return;
+  const got=TEAMS.filter(t=>!S.teams[t].out&&S.teams[t].mates===0);
+  got.forEach(t=>S.teams[t].pts+=.5);
+  post('UniVoice','🌙',`<b>${S.day}-partiya yakunlandi.</b> Mat qo'ymay, shohini saqlab qolganlar +0,5: ${got.join(', ')||'hech kim'}.`,true);
+  lent(`${S.day}-partiya yakunlandi`);
+}
+function nextDay(){
+  S.day++;TEAMS.forEach(t=>{S.teams[t].out=false;S.teams[t].mates=0});S.warned=false;S.res=null;dealAll();
+  post('UniVoice','♚',`<b>${S.day}-partiya boshlandi.</b> Hamma qaytdi, donalar va shohlar qaytadan tasodifiy berildi.`,true);
+}
+function champion(){
+  S.over=true;
+  const w=TEAMS.slice().sort((a,b)=>S.teams[b].pts-S.teams[a].pts)[0];
+  post('UniVoice','🏆',`<b>Jahon toji hal bo'ldi — bugungi partiya final edi.</b><br>Millat Umidi Chess Crown g\u2019olibi: <b>${w}</b> (${fmt(S.teams[w].pts)} ochko). ${w} jamoasining qatnashgan a'zolari ♛ Chess Crown belgisini oldi.`,true);
+  lent(`Chempion: ${w}`,true);
+}
+
+function duel(q){
+  const m=me();q=q.trim().replace(/^@/,'').toLowerCase();if(!q)return;
+  if(S.over)return res('Chempionat yakunlangan.');
+  if(S.teams[m.team].out)return res(`${m.team} shohi bugun yiqilgan. Ertangi partiyani kuting.`);
+  if(!m.alive)return res('Siz bugun o’yindan chiqqansiz. Ertaga yana o’ynaysiz.');
+  const t=S.pl.find(p=>p.id&&(p.u===q||p.code.toLowerCase()===q||p.code.toLowerCase()==='#'+q));
+  if(!t)return res('Bunday o’yinchi topilmadi. Username yoki kodni tekshiring.');
+  if(t.team===m.team)return res('O’z jamoangiz bilan duel qilib bo’lmaydi.');
+  if(S.teams[t.team].out)return res(`${t.team} shohi bugun yiqilgan, ular bugun o’ynamaydi.`);
+  if(!t.alive)return res(`${t.name} bugun o’yindan chiqqan.`);
+  const mp=m.piece,tp=t.piece,r=fight(m,t);
+  let h;
+  if(tp==='shoh'&&r==='a')h=`<b>♚ MAT!</b> ${t.name} ${t.team} shohi ekan! ${m.team} +1 ochko.`;
+  else if(mp==='shoh'&&r==='b')h=`<b>Siz shoh edingiz va yutqazdingiz.</b> ${m.team} shohi yiqildi.`;
+  else if(r==='a')h=`<b>✅ Yutdingiz!</b> ${t.name}: ${P[tp].s} ${P[tp].n}, siz: ${P[mp].s} ${P[mp].n}. U o’yindan chiqdi.`;
+  else if(r==='b')h=`<b>❌ Yutqazdingiz.</b> ${t.name}: ${P[tp].s} ${P[tp].n}, siz: ${P[mp].s} ${P[mp].n}. Bugun o’yindan chiqdingiz.`;
+  else h=`<b>⚖️ Kuchlar teng</b> (${P[mp].s} va ${P[tp].s}). Ikkalangiz ham chiqdingiz.`;
+  lent(`${m.team} va ${t.team} o'rtasida duel bo'ldi`);
+  if(Math.random()<.8)aiDuel(false);
+  checkLow();res(h);
+}
+function res(h){S.res=h;render()}
+
+function vDavra(){
+  const order=TEAMS.slice().sort((a,b)=>S.teams[b].pts-S.teams[a].pts);
+  const chips=order.map(t=>`<div class="chip${t===me().team?' me':''}${S.teams[t].out?' out':''}"><b>${t}${S.teams[t].out?' ✕':''}</b><span>${fmt(S.teams[t].pts)}</span></div>`).join('');
+  const sample=[['Mohira A.','🙂','Ertaga kutubxonada kim bor? Iqtisodiyot nazariyasidan birga tayyorlanaylik. <span class="tag">#kerak</span>'],['Anonim','❔','Bufetda soat 12 dan keyin navbat juda uzun, buni hal qilsa bo’ladimi? <span class="tag">#muammo</span>']];
+  return `<button class="ban" data-tab="shoh"><div class="t"><b>♛ Chess Crown · ${S.day}-partiya</b><span>${S.over?'yakunlandi':'tablo ›'}</span></div><div class="chips">${chips}</div></button>`+
+    S.posts.map(p=>`<div class="post${p.bot?' bot':''}"><div class="who"><span class="av">${p.av}</span>${esc(p.who)} <i>· ${p.t}</i></div><p>${p.h} <span class="tag">#chesscrown</span></p></div>`).join('')+
+    sample.map(([w,a,h])=>`<div class="post"><div class="who"><span class="av">${a}</span>${esc(w)} <i>· 1 soat</i></div><p>${h}</p></div>`).join('');
+}
+function vShoh(){
+  const m=me(),t=m.team,tm=S.teams[t],n=S.pl.filter(p=>p.team===t).length,a=alive(t).length;
+  const rows=TEAMS.slice().sort((x,y)=>S.teams[y].pts-S.teams[x].pts).map(x=>{const q=S.teams[x];return `<tr class="${x===t?'me':''}"><td>${x}</td><td>${alive(x).length}/${S.pl.filter(p=>p.team===x).length}</td><td class="${q.out?'bad':'ok'}">${q.out?'yiqildi':'tirik'}</td><td class="n">${fmt(q.pts)}</td></tr>`}).join('');
+  const state=S.over?'Chempionat yakunlandi.':tm.out?`${t} shohi bugun yiqildi. Ertangi partiyani kuting.`:!m.alive?'Siz bugun o’yindan chiqdingiz.':'Siz o’yindasiz.';
+  const low=!tm.out&&a<n*.75?`<div class="box warn"><div class="lbl">⚠️ ${t} jamoasida donalar kamaydi</div><p class="small">Bugun ${n-a} ta dona chiqdi. Do’stlaringizni chaqiring: yangi kelganlar chiqib ketgan donalarning o’rnini oladi.</p><button class="btn pri" style="width:100%;margin-top:10px" data-a="join">📣 Do’stlarni chaqirish</button></div>`:'';
+  return `<div class="box"><div class="lbl">Tablo · ${S.day}-partiya</div><table class="tb"><thead><tr><th>Jamoa</th><th>Donalar</th><th>Shoh</th><th style="text-align:right">Ochko</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="note">Har bir mat +1. Mat qo’ymay, shohini kun oxirigacha saqlagan jamoa +0,5.</p></div>
+    <div class="box"><div class="lbl">Mening donam</div><div class="piece"><div class="g">${P[m.piece].s}</div><div><b>${P[m.piece].n}</b><span class="small">Jamoa: ${t} · duel kodi: <span class="code">${m.code}</span><br>${state}</span></div></div>
+    ${m.piece==='shoh'?'<p class="note">Siz shohsiz. Buni hech kim bilmaydi, sir saqlang: duelda yutqazsangiz, jamoangizga mat bo’ladi.</p>':''}</div>
+    ${low}
+    <div class="box"><div class="lbl">⚔️ Duel</div><p class="small">Boshqa fakultetdagi tanishingizning username’i yoki duel kodini yozing. Kuchli dona yutadi, yutqazgan chiqadi, teng bo’lsa ikkalasi ham chiqadi.</p>
+    <form class="duel" id="duelF"><input id="duelIn" placeholder="@username yoki #KOD" autocomplete="off" aria-label="Raqibning username yoki kodi"><button class="btn pri" type="submit">Duel!</button></form>
+    ${S.res?`<div class="res">${S.res}</div>`:''}</div>
+    <div class="box"><div class="lbl">Jonli lenta</div><div class="lent">${S.lent.map(l=>`<div class="${l.k?'k':''}">${esc(l.t)}</div>`).join('')||'<div>Hali duel bo’lmadi</div>'}</div></div>`;
+}
+function vProfil(){
+  const m=me();
+  return `<div class="box"><div class="lbl">Profil</div><p style="margin:0"><b>Siz</b></p><p class="small">Millat Umidi University · ${m.team} · 1-kurs<br>Duel kodi: <span class="code">${m.code}</span> · @${m.u}</p></div>
+    <div class="box"><p class="small">"Chess Crown" Davra tepasidagi tablodan ochiladi. Profilda yo’nalishingiz to’g’ri ko’rsatilgan bo’lishi kerak: jamoangiz shunga qarab belgilanadi.</p></div>`;
+}
+function render(){
+  $('scr').innerHTML=S.tab==='davra'?vDavra():S.tab==='shoh'?vShoh():vProfil();
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
+  $('friends').innerHTML=S.pl.filter(p=>p.id&&p.team!==me().team).filter((p,i)=>i%7===0).slice(0,10)
+    .map(p=>`<div>${esc(p.name)} · ${p.team} · @${esc(p.u)} · <span class="code">${p.code}</span>${p.alive&&!S.teams[p.team].out?'':' · chiqqan'}</div>`).join('');
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab]');if(t){S.tab=t.dataset.tab;if(S.tab!=='shoh')S.res=null;render();$('scr').scrollTop=0;return}
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='reset'){fresh();S.tab='davra'}
+  if(a==='endday'&&!S.over){endDay();nextDay()}
+  if(a==='final'&&!S.over){endDay();champion();S.tab='davra'}
+  if(a==='join'&&!S.over){
+    const t=me().team,gone=S.pl.filter(p=>p.team===t&&!p.alive&&p.piece!=='shoh'&&!p.taken);
+    const piece=gone.length?pick(gone):null;if(piece)piece.taken=true;
+    const nm=`${pick(FN)} ${String.fromCharCode(65+Math.floor(Math.random()*26))}.`;
+    S.pl.push({id:S.pl.length,team:t,name:nm,u:(nm.split(' ')[0]+'_new'+S.pl.length).toLowerCase(),code:code(),piece:piece?piece.piece:'piyoda',alive:!S.teams[t].out});
+    lent(`${t} jamoasiga yangi a'zo qo'shildi: ${piece?'chiqib ketgan '+P[piece.piece].n.toLowerCase()+' o’rnini oldi':'yangi piyoda'}`);
+  }
+  render();
+});
+document.addEventListener('submit',e=>{if(e.target.id==='duelF'){e.preventDefault();duel($('duelIn').value)}});
+function start(d){if(d&&d.S&&d.S.pl){S=d.S}else fresh();render()}
+window.claude?.hot?.snapshot?.(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
