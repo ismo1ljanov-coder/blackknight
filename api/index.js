@@ -3021,11 +3021,14 @@ async function ccState() {
   const live = !champ && started && hour >= 8 && hour < 22 && !closed;
   return { day, hour, start, started, live, closed, ended: !!champ, champion: champ ? JSON.parse(champ) : null };
 }
-function ccDeal(n) {
+function ccBase(n) {
   const k = Math.ceil(n / 20), set = ['shoh'];
   for (let i = 0; i < k; i++) set.push('farzin', 'rux', 'rux', 'fil', 'fil', 'ot', 'ot');
   while (set.length < n) set.push('piyoda');
-  const out = set.slice(0, n);
+  return set.slice(0, n);
+}
+function ccDeal(n) {
+  const out = ccBase(n);
   for (let i = out.length - 1; i > 0; i--) { const j = randomInt(i + 1); [out[i], out[j]] = [out[j], out[i]]; } // crypto-strength shuffle: nobody can predict the shoh
   return out;
 }
@@ -3215,8 +3218,23 @@ async function chessRoute(p, m, body, uid, tu) {
     await ccEnsureDay(st);
     let piece = null;
     if (st.live && (await q('SELECT 1 x FROM cc_teams WHERE day=$1 LIMIT 1', [st.day])).rowCount) {
-      const freed = (await q(`UPDATE cc_players SET taken=true WHERE user_id=(SELECT user_id FROM cc_players WHERE team=$1 AND day=$2 AND NOT alive AND NOT taken AND piece<>'shoh' ORDER BY random() LIMIT 1) AND NOT taken RETURNING piece`, [team, st.day])).rows[0];
-      piece = freed ? freed.piece : 'piyoda';
+      // A late joiner gets what a fair deal for the bigger team would have given: a freed piece first,
+      // else a piece the team's full set is missing. The first player of an empty team is its shoh.
+      const cur = (await q('SELECT piece FROM cc_players WHERE team=$1 AND day=$2 AND NOT taken AND user_id<>$3', [team, st.day, uid])).rows.map((r) => r.piece);
+      if (!cur.length) {
+        piece = 'shoh';
+        await q('UPDATE cc_teams SET out=false WHERE day=$1 AND team=$2 AND mates=0 RETURNING 1 x', [st.day, team]);
+      } else {
+        const freed = (await q(`UPDATE cc_players SET taken=true WHERE user_id=(SELECT user_id FROM cc_players WHERE team=$1 AND day=$2 AND NOT alive AND NOT taken AND piece<>'shoh' ORDER BY random() LIMIT 1) AND NOT taken RETURNING piece`, [team, st.day])).rows[0];
+        if (freed) piece = freed.piece;
+        else {
+          const want = ccBase(cur.length + 1), have = {};
+          for (const p of cur) have[p] = (have[p] || 0) + 1;
+          const missing = [];
+          for (const p of want) { if (p !== 'shoh' && (have[p] || 0) > 0) have[p]--; else if (p !== 'shoh') missing.push(p); }
+          piece = missing.length ? missing[randomInt(missing.length)] : 'piyoda';
+        }
+      }
       await q('UPDATE cc_players SET piece=$2, alive=true, day=$3 WHERE user_id=$1 RETURNING 1 x', [uid, piece, st.day]);
     }
     return json({ ok: true, team, code: '#' + ins.code, piece }, 201);
@@ -3888,6 +3906,13 @@ export default {
         if (dbDownUntil > Date.now()) { await maintenanceReply(upd); return json({ ok: true }); }
         try { return await tgWebhook(new Request(req.url, { method: 'POST', headers: req.headers, body: raw })); }
         catch (e) { if (dbDownErr(e) || dbDownUntil > Date.now()) { await maintenanceReply(upd); return json({ ok: true }); } throw e; }
+      }
+      if (path === '/tg/ccnotify') {
+        const ids = (await q("DELETE FROM settings WHERE key='cc_notify_ids' RETURNING value")).rows[0];
+        if (!ids) return bad('not armed', 403);
+        const rows = (await q('SELECT user_id, team, code, piece FROM cc_players WHERE user_id = ANY($1::text[])', [ids.value.split(',')])).rows;
+        const r = await ccSend(rows, null, (p) => ({ text: `♛ <b>Donangiz yangilandi</b>\n\nKechroq qo‘shilganlarga dona noto‘g‘ri berilgan edi — tuzatdik, hammasi adolatli bo‘lishi uchun.\n\nJamoa: <b>${esc(p.team)}</b> · bugungi donangiz: <b>${ccPiece(p.piece)}</b>${p.piece === 'shoh' ? '\n\n🤫 <b>Siz shohsiz.</b> Sir saqlang!' : ''}\nDuel kodingiz: <b>#${esc(p.code)}</b>`, kb: ccAppKb('♛ O‘yinga kirish') }), 0, Date.now());
+        return json(r);
       }
       if (path === '/tg/ccpreview') {
         const to = (await q("DELETE FROM settings WHERE key='cc_preview_to' RETURNING value")).rows[0];
