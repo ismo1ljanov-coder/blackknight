@@ -2253,6 +2253,9 @@ function ccStatus(c) {
   if (!c) return 'Fakultetlar shaxmat chempionati';
   if (c.status === 'ended') return c.champion ? `Chempion: ${c.champion.team}` : 'Chempionat yakunlandi';
   if (c.status === 'soon') return `${ccDay(c.start)}, 08:00 da start · hozir qo‘shiling`;
+  if (c.final && c.status === 'live') return '🏆 FINAL · 22:00 da chempion aniqlanadi';
+  if (c.final && c.status === 'closed' && new Date().getHours() < 8) return '🏆 Bugun FINAL · 08:00 da start';
+  if (c.finalDay && c.day < c.finalDay && c.status === 'closed') return `🏆 FINAL — ${ccDay(c.finalDay)}, 08:00–22:00`;
   if (c.status === 'closed') return 'Bugungi partiya yakunlandi · ertaga 08:00';
   return 'Partiya davom etmoqda · 08:00–22:00';
 }
@@ -2285,12 +2288,12 @@ function viewChess() {
     ? `<div class="glass box"><div class="label">⚠️ ${esc(myTeam.team)} jamoasida donalar kamaydi</div><p class="small">Bugun ${myTeam.playing - myTeam.alive} ta dona chiqdi. Do‘stlaringizni chaqiring: yangi kelganlar chiqib ketgan donalarning o‘rnini oladi.</p><button class="primary" data-act="ccinvite" style="width:100%;margin-top:10px">📣 Do‘stlarni chaqirish</button></div>` : '';
   const canDuel = live && me && me.joined && me.piece && me.alive && myTeam && !myTeam.out;
   const duel = `<div class="glass box"><div class="label">⚔️ Duel</div><p class="small" style="margin:0 0 10px">Boshqa fakultetdagi tanishingizning @username’i yoki duel kodini yozing. Kuchli dona yutadi, yutqazgan chiqadi, teng bo‘lsa ikkalasi ham chiqadi. Shoh duelda doim yutqazadi.</p>
-    ${canDuel ? '<form id="ccduel" style="display:flex;gap:8px"><input name="t" placeholder="@username yoki #KOD" autocomplete="off" aria-label="Raqibning username yoki kodi" style="flex:1;min-width:0"><button class="primary" type="submit">Duel!</button></form>' : `<p class="small"><i>${!live ? esc(ccStatus(c)) : !me || !me.joined ? 'Avval chempionatga qo‘shiling.' : myTeam && myTeam.out ? 'Jamoangiz shohi bugun yiqilgan. Ertaga 08:00 da yangi partiya.' : 'Siz bugun o‘yindan chiqqansiz.'}</i></p>`}
+    ${canDuel ? '<form id="ccduel" style="display:flex;gap:8px"><input name="t" placeholder="@username yoki #KOD" autocomplete="off" aria-label="Raqibning username yoki kodi" style="flex:1;min-width:0"><button class="primary" type="submit">Duel!</button></form>' : `<p class="small"><i>${!live ? esc(ccStatus(c)) : !me || !me.joined ? 'Avval chempionatga qo‘shiling.' : myTeam && myTeam.out ? (c.final ? 'Jamoangiz shohi finalda yiqildi. Ochkolar saqlanadi — 22:00 da chempion e’lon qilinadi.' : 'Jamoangiz shohi bugun yiqilgan. Ertaga 08:00 da yangi partiya.') : 'Siz bugun o‘yindan chiqqansiz.'}</i></p>`}
     ${S.ccRes ? `<div class="glass" style="margin-top:10px;padding:10px 12px;border-radius:12px">${S.ccRes}</div>` : ''}</div>`;
   const feed = (c.feed || []).map((f) => `<div class="wf"><b>${esc(f.a_team)}</b> ⚔️ <b>${esc(f.b_team)}</b> <span>${f.mate ? `♚ MAT — ${esc(f.mate)} shohi yiqildi` : f.result === 'draw' ? 'teng: ikkalasi chiqdi' : 'bittasi chiqdi'}</span></div>`).join('') || '<p class="small">Bugun hali duel bo‘lmadi.</p>';
   const champ = c.status === 'ended' && c.champion ? `<div class="glass box" style="text-align:center"><div style="font-size:40px">🏆</div><b style="font-size:20px">${esc(c.champion.team)} — Millat Umidi Chess Crown chempioni</b><p class="small">G‘olib jamoa a’zolari profilida ♛ Chess Crown belgisi paydo bo‘ldi.</p></div>` : '';
   return head('Chess Crown') + champ + `<div class="glass box"><div class="schhead"><div class="label" style="margin:0">♛ Millat Umidi Chess Crown</div><span class="small">${esc(ccStatus(c))}</span></div>
-    <p class="small" style="margin:6px 0 10px">Har bir mat +1 ochko. Mat qo‘ymay, shohini kun oxirigacha (22:00) saqlab qolgan jamoa +0,5. Jahon toji hal bo‘lgan kun — final.</p>${rows}</div>
+    <p class="small" style="margin:6px 0 10px">Har bir mat +1 ochko. Mat qo‘ymay, shohini kun oxirigacha (22:00) saqlab qolgan jamoa +0,5. ${c.finalDay ? `<b>Final — ${ccDay(c.finalDay)}:</b> 22:00 da eng ko‘p ochko yig‘gan fakultet chempion bo‘ladi.` : 'Jahon toji hal bo‘lgan kun — final.'}</p>${rows}</div>
     <div class="glass box"><div class="label">Mening donam</div>${mine}</div>${low}${duel}
     <div class="glass box"><div class="label">Bugungi duellar</div>${feed}</div>
     <div class="glass box"><div class="label">♟ Shaxmatni yaxshi ko‘rasizmi?</div><p class="small" style="margin:0 0 10px">UniVoice’dagi <b>Chess Club</b>’ga a’zo bo‘ling: klub turnir va uchrashuvlari haqida bot o‘zi xabar beradi, har bir qatnashgan tadbiringiz uchun <b>+5 ball</b>. Klub yangiliklari: <a href="https://t.me/MU_chess" target="_blank" rel="noopener">t.me/MU_chess</a></p><button class="btn" data-tab="klublar" style="width:100%">🏛 Klublarni ko‘rish</button></div>`;
