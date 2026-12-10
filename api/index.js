@@ -3019,7 +3019,8 @@ async function ccState() {
   const started = day > start || (day === start && hour >= 8);
   const closed = !!(await ccSetting('cc_closed_' + day));
   const live = !champ && started && hour >= 8 && hour < 22 && !closed;
-  return { day, hour, start, started, live, closed, ended: !!champ, champion: champ ? JSON.parse(champ) : null };
+  const finalDay = await ccSetting('cc_final_day');
+  return { day, hour, start, started, live, closed, ended: !!champ, champion: champ ? JSON.parse(champ) : null, finalDay, final: finalDay === day };
 }
 function ccBase(n) {
   const k = Math.ceil(n / 20), set = ['shoh'];
@@ -3128,9 +3129,17 @@ async function ccSend(rows, tag, make, budgetMs, started) {
 }
 function ccMorningText(r) {
   const nm = r.name ? callName(r.name) : '';
+  if (r.final) return ccFinalMorning(r, nm);
   if (r.piece) return { text: `♛ <b>${nm ? esc(nm) + ', ' : ''}Millat Umidi Chess Crown boshlandi!</b>\n\nSiz <b>${esc(r.team)}</b> jamoasidasiz. Bugungi donangiz: <b>${ccPiece(r.piece)}</b>${r.piece === 'shoh' ? '\n\n🤫 <b>Siz shohsiz.</b> Buni hech kim bilmaydi — sir saqlang. Duelda yutqazsangiz, jamoangizga mat bo‘ladi.' : ''}\n\nDuel kodingiz: <b>#${esc(r.code)}</b>\nTanishingizni uchratsangiz, uning @username’i yoki kodini kiritib duelga chaqiring: kuchli dona yutadi. Raqib shohini topsangiz — mat, jamoangizga +1 ochko 🔥\n\nDo‘stlaringizni taklif qiling: jamoa qancha katta bo‘lsa, shohingizni topish shuncha qiyin.\n\n⏰ Bugun 22:00 gacha.`, kb: ccAppKb('♛ O‘yinga kirish') };
   return { text: `♛ <b>${nm ? esc(nm) + ', ' : ''}Millat Umidi Chess Crown boshlandi!</b>\n\nFakultetlar shaxmat chempionati: 6 jamoa — BA, BM, TM, AAF, ELT, IT. Har bir talaba — bitta dona, har jamoada bitta yashirin shoh 🤫\n\nQo‘shiling — darhol tasodifiy dona olasiz. Tanishingizni uchratsangiz, uning @username’i yoki kodini kiritib duelga chaqiring: kuchli dona yutadi. Raqib shohini topsangiz — mat, jamoangizga +1 ochko 🔥\n\nDo‘stlaringizni taklif qiling: jamoa qancha katta bo‘lsa, shohingizni topish shuncha qiyin.\n\n⏰ Har kuni 08:00–22:00. G‘olib fakultetga ♛ Chess Crown belgisi.\n♟ Shaxmatga qiziqsangiz: t.me/MU_chess`, kb: ccAppKb('♛ Qo‘shilish') };
 }
+function ccFinalMorning(r, nm) {
+  const hi = `🏆 <b>${nm ? esc(nm) + ', ' : ''}bugun — FINAL!</b>\n\nMillat Umidi Chess Crown’ning oxirgi partiyasi. Bugun 22:00 da chempion fakultet aniqlanadi va uning a’zolariga ♛ <b>Chess Crown</b> belgisi beriladi.`;
+  const tail = `\n\nHar bir mat — +1 ochko. Mat qo‘ymay, shohini saqlab qolgan jamoa — +0,5.\n⏰ 08:00–22:00`;
+  if (r.piece) return { text: `${hi}\n\n<b>Hozirgi hisob</b>\n${r.top}\n\nSiz <b>${esc(r.team)}</b> jamoasidasiz. Final donangiz: <b>${ccPiece(r.piece)}</b>${r.piece === 'shoh' ? '\n\n🤫 <b>Siz shohsiz.</b> Sir saqlang — bugun jamoangiz taqdiri sizda.' : ''}\n\nDuel kodingiz: <b>#${esc(r.code)}</b>${tail}`, kb: ccAppKb('♛ Finalga kirish') };
+  return { text: `${hi}\n\n<b>Hozirgi hisob</b>\n${r.top}\n\nHali kech emas: qo‘shiling — darhol tasodifiy dona olasiz va fakultetingiz uchun o‘ynaysiz. Tanishingizni uchratsangiz, @username’i yoki kodini kiritib duelga chaqiring: kuchli dona yutadi.${tail}\n♟ Shaxmatga qiziqsangiz: t.me/MU_chess`, kb: ccAppKb('♛ Qo‘shilish') };
+}
+const ccTop = (board) => board.map((b, i) => `${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${b.team} — ${String(b.points).replace('.', ',')}`).join('\n');
 async function ccMorningRows(day, tag, to) {
   return (await q(`SELECT a.user_id, u.name, p.team, p.code, CASE WHEN p.day=$2 THEN p.piece END piece
     FROM (SELECT user_id FROM bot_starts UNION SELECT id FROM users WHERE id LIKE 'tg%') a
@@ -3140,19 +3149,24 @@ async function ccMorningRows(day, tag, to) {
     ORDER BY (p.user_id IS NOT NULL) DESC, u.last_seen DESC NULLS LAST`, [tag, day, to || null])).rows;
 }
 // Mats → news to every player (not only the two teams); 22:00 → the day's summary to every player.
-async function ccNews(day, budgetMs, started) {
+async function ccNews(day, budgetMs, started, final) {
   const ds = (await q('SELECT id, a_team, b_team, mate FROM cc_duels WHERE day=$1 AND mate IS NOT NULL AND NOT notified ORDER BY id', [day])).rows;
   for (const d of ds) {
     const left = (await q('SELECT count(*)::int n FROM cc_teams WHERE day=$1 AND NOT out', [day])).rows[0].n;
     const fallen = d.mate.split(','), by = fallen.includes(d.b_team) ? d.a_team : d.b_team;
     const rows = (await q(`SELECT user_id, team FROM cc_players WHERE NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=cc_players.user_id AND r.kind=$1)`, ['ccm' + d.id])).rows;
     const r = await ccSend(rows, 'ccm' + d.id, (p) => ({ text: fallen.includes(p.team)
-      ? `♚ <b>MAT! ${p.team} shohi yiqildi.</b>\n\nMatni ${by} qo‘ydi. Jamoangiz bugungi partiyadan chiqdi — ertaga 08:00 da yangi partiya, hamma qaytadi 💪`
+      ? `♚ <b>MAT! ${p.team} shohi yiqildi.</b>\n\nMatni ${by} qo‘ydi. ${final ? 'Jamoangiz final partiyasidan chiqdi. Ochkolaringiz saqlanadi — 22:00 da chempion e’lon qilinadi.' : 'Jamoangiz bugungi partiyadan chiqdi — ertaga 08:00 da yangi partiya, hamma qaytadi 💪'}`
       : p.team === by ? `♛ <b>MAT! Jamoangiz ${fallen.join(' va ')} shohini yiqitdi: +1 ochko!</b>\n\nBugun ${left} ta shoh qoldi. Sizning shohingizni ham qidirishyapti — ehtiyot bo‘ling 👀`
       : `♚ <b>${fallen.join(' va ')} shohi yiqildi!</b>\n\nMatni <b>${by}</b> qo‘ydi: +1 ochko. Bugun ${left} ta shoh qoldi.\n\nSizning shohingiz hali tirikmi? 👀`, kb: ccAppKb('♛ Tabloni ko‘rish') }), budgetMs, started);
     if (r.stopped) return;
     await q('UPDATE cc_duels SET notified=true WHERE id=$1 RETURNING 1 x', [d.id]);
   }
+}
+async function ccFinalSummary(champ, budgetMs, started) {
+  const top = ccTop(await ccBoard());
+  const rows = (await q(`SELECT user_id, team FROM cc_players WHERE NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=cc_players.user_id AND r.kind='ccfin')`)).rows;
+  await ccSend(rows, 'ccfin', (p) => p.team === champ.team ? null : ({ text: `🏆 <b>Final yakunlandi! ${champ.team} — Millat Umidi Chess Crown chempioni!</b>\n\n<b>Yakuniy hisob</b>\n${top}\n\nO‘ynaganingiz uchun rahmat ♟ Jahon tojini Sindarov oldi, Millat Umidi tojini — ${champ.team}.\n\nShaxmatga qiziqsangiz: t.me/MU_chess`, kb: ccAppKb('🏆 Natijalar') }), budgetMs, started);
 }
 async function ccSummary(day, budgetMs, started) {
   const tag = 'ccs' + day.replace(/-/g, '');
@@ -3167,22 +3181,31 @@ async function ccSummary(day, budgetMs, started) {
 // Cron (campaign-queue, every 5 min): deal the morning game, close the evening one.
 async function chessTick() {
   const st = await ccState();
-  if (st.ended) return { cc: 'ended' };
   const started = Date.now(), budget = 40000;
+  if (st.ended) {
+    if (st.final && st.champion) await ccFinalSummary(st.champion, budget, started); // finishes the final message if the last tick ran out of time
+    return { cc: 'ended' };
+  }
   if (st.live) {
     await ccEnsureDay(st);
-    await ccNews(st.day, budget, started);
+    await ccNews(st.day, budget, started, st.final);
     // 08:00: everyone hears it once (the first day: the whole bot; then: each player gets today's piece)
     const first = st.day === st.start;
-    const tag = first ? 'cc1' : 'ccp' + st.day.replace(/-/g, '');
+    const tag = st.final ? 'ccf' + st.day.replace(/-/g, '') : first ? 'cc1' : 'ccp' + st.day.replace(/-/g, '');
     let rows = await ccMorningRows(st.day, tag, null);
-    if (!first) rows = rows.filter((r) => r.piece);
+    if (!first && !st.final) rows = rows.filter((r) => r.piece);
+    if (st.final && rows.length) { const top = ccTop(await ccBoard()); rows.forEach((r) => { r.final = true; r.top = top; }); }
     if (rows.length && Date.now() - started < budget) await ccSend(rows, tag, ccMorningText, budget, started);
     return { cc: 'live' };
   }
   if (st.started && st.hour >= 22 && (await q('SELECT 1 x FROM cc_teams WHERE day=$1 LIMIT 1', [st.day])).rowCount) {
     await ccCloseDay(st.day);
-    await ccNews(st.day, budget, started);
+    await ccNews(st.day, budget, started, st.final);
+    if (st.final) {
+      const champ = await ccFinish();
+      await ccFinalSummary(champ, budget, started);
+      return { cc: 'final', champion: champ.team };
+    }
     await ccSummary(st.day, budget, started);
     return { cc: 'closed' };
   }
@@ -3199,7 +3222,7 @@ async function chessRoute(p, m, body, uid, tu) {
       if (r) me.joined = true;
     }
     const feed = (await q(`SELECT d.result, d.a_team, d.b_team, d.mate, d.created_at FROM cc_duels d WHERE d.day=$1 ORDER BY d.id DESC LIMIT 12`, [st.day])).rows;
-    return json({ status: st.ended ? 'ended' : st.live ? 'live' : !st.started ? 'soon' : 'closed', day: st.day, start: st.start, champion: st.champion, board: await ccBoard(), me, feed });
+    return json({ status: st.ended ? 'ended' : st.live ? 'live' : !st.started ? 'soon' : 'closed', day: st.day, start: st.start, final: st.final, finalDay: st.finalDay, champion: st.champion, board: await ccBoard(), me, feed });
   }
   if (p === '/api/chess/join' && m === 'POST') {
     if (!(tu && tu.id)) return bad('O‘ynash uchun ilovani Telegram orqali oching', 401);
