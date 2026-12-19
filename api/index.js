@@ -2317,7 +2317,7 @@ async function route(req) {
     const o = (await q('SELECT u.name, u.major, a.owner FROM users u LEFT JOIN archa a ON a.owner=u.id WHERE u.id=$1', [owner])).rows[0];
     if (!o) return bad('Archa topilmadi', 404);
     const own = owner === uid && validUid(uid);
-    const guesses = (await q('SELECT g.guest, g.score, g.note, g.hidden, u.name FROM archa_guess g LEFT JOIN users u ON u.id=g.guest WHERE g.owner=$1 AND NOT g.hidden ORDER BY g.score DESC, g.created_at LIMIT 60', [owner])).rows.map((r) => ({ name: callName(r.name), score: r.score, me: r.guest === uid, ...(own ? { note: r.note || '', gid: r.guest } : {}) }));
+    const guesses = (await q('SELECT g.guest, g.score, g.note, g.hidden, u.name FROM archa_guess g LEFT JOIN users u ON u.id=g.guest WHERE g.owner=$1 ORDER BY g.score DESC, g.created_at LIMIT 60', [owner])).rows.map((r) => ({ name: callName(r.name), score: r.score, me: r.guest === uid, ...(own ? { note: r.hidden ? '' : (r.note || ''), gid: r.guest } : {}) }));
     const mine = validUid(uid) ? (await q('SELECT score, answers FROM archa_guess WHERE owner=$1 AND guest=$2', [owner, uid])).rows[0] : null;
     let correct = null; if (mine || owner === uid) correct = ((await q('SELECT answers FROM archa WHERE owner=$1', [owner])).rows[0] || {}).answers || null;
     return json({ owner, name: callName(o.name), team: warTeam(o.major), exists: !!o.owner, isMe: owner === uid, questions: ARCHA_Q, guesses, myGuess: mine ? { score: mine.score, answers: mine.answers } : null, correct, total: guesses.length });
