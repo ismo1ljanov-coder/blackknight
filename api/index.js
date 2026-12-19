@@ -2349,9 +2349,9 @@ async function route(req) {
     if (!r.rowCount) return bad('Siz unga allaqachon qor to‘pi otgansiz');
     const gn = callName(((await q('SELECT name FROM users WHERE id=$1', [body.uid])).rows[0] || {}).name);
     const base = WEBAPP_URL ? WEBAPP_URL.replace(/[?#].*$/, '') : '';
-    const note = { chat_id: owner.slice(2), parse_mode: 'HTML', text: `❄️ <b>${esc(gn)}</b> sizga qor to‘pi otdi! U sizni <b>${score}/7</b> bildi${score === 7 ? ' — mukammal! ⭐' : score <= 2 ? ' — hali tanishishingiz kerak ekan 😄' : ''}.\n\nTo‘p ichida bir jumla bor — ochib o‘qing 👇`, reply_markup: base ? { inline_keyboard: [[{ text: '☃️ Qor to‘pini ochish', web_app: { url: `${base}?archa=${owner}` } }]] } : undefined };
-    const r1 = await tg('sendMessage', note).catch(() => null);
-    if (!(r1 && r1.ok) && moved()) await tg('sendMessage', { ...note, reply_markup: undefined }, OLD_TOKEN).catch(() => {});
+    const ownerNote = { chat_id: owner.slice(2), parse_mode: 'HTML', text: `❄️ <b>${esc(gn)}</b> sizga qor to‘pi otdi! U sizni <b>${score}/7</b> bildi${score === 7 ? ' — mukammal! ⭐' : score <= 2 ? ' — hali tanishishingiz kerak ekan 😄' : ''}.\n\nTo‘p ichida bir jumla bor — ochib o‘qing 👇`, reply_markup: base ? { inline_keyboard: [[{ text: '☃️ Qor to‘pini ochish', web_app: { url: `${base}?archa=${owner}` } }]] } : undefined };
+    const r1 = await tg('sendMessage', ownerNote).catch(() => null);
+    if (!(r1 && r1.ok) && moved()) await tg('sendMessage', { ...ownerNote, reply_markup: undefined }, OLD_TOKEN).catch(() => {});
     return json({ ok: true, score, correct: ar.answers });
   }
   if (p === '/api/snowwar/throw' && m === 'POST') {
