@@ -470,6 +470,14 @@ body.winter nav::before{content:'';position:absolute;left:10px;right:10px;top:-6
 .wn{width:22px;text-align:center;color:var(--muted)}.wt{width:38%;display:flex;flex-direction:column;font-weight:600;font-size:14px}.wt i{font-style:normal;font-weight:400;font-size:11px;color:var(--muted)}
 .wb{flex:1;height:8px;border-radius:4px;background:rgba(var(--wh),.08);overflow:hidden}.wb span{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3fe3f2,#9a6bff);transition:width .5s}.wa{width:36px;text-align:right}
 .wshot{margin-left:6px;padding:6px 10px;border-radius:999px;border:1px solid rgba(63,227,242,.5);background:rgba(63,227,242,.12);color:var(--fg);font:inherit;font-size:12px;white-space:nowrap}.wshot0{width:52px}.wshot.rev{border-color:rgba(255,120,90,.8);background:rgba(255,120,90,.18)}
+.smrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;margin-top:8px;align-items:end}.smcell{display:flex;flex-direction:column;align-items:center;font-size:12px;padding:4px 0 6px;border-radius:14px}.smcell b{font-size:13px}.smcell span{color:var(--muted);font-size:11px}.smcell.me{background:rgba(63,227,242,.1);box-shadow:inset 0 0 0 1px rgba(63,227,242,.35)}
+.smsvg{filter:drop-shadow(0 6px 10px rgba(0,0,0,.35));animation:smbob 3.2s ease-in-out infinite}.smsvg.gold{filter:drop-shadow(0 0 10px rgba(255,210,74,.6))}@keyframes smbob{50%{transform:translateY(-2px)}}
+.duel{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;text-align:center;padding:10px 0;border-bottom:1px solid var(--line)}.duel.done{opacity:.6}.dside{display:flex;flex-direction:column}.dside span{font-size:12px;color:var(--muted)}.dside i{font-style:normal;font-size:26px;font-weight:700}.dvs{display:flex;flex-direction:column;font-size:20px}.dvs span{font-size:11px;color:var(--muted)}
+.cuprow{display:flex;align-items:center;gap:10px;padding:6px 0}.cuprow b{flex:1}.cuprow i{font-style:normal;color:var(--muted)}.cuprow.mine b{color:var(--cy,#3fe3f2)}
+.archacta{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:var(--fg);font:inherit}.archacta .aci{font-size:34px;filter:drop-shadow(0 4px 8px rgba(47,174,99,.5))}.archacta>span:last-child{display:flex;flex-direction:column}
+.archabox{text-align:center}.atitle{font-size:18px;font-weight:700}.archasvg{width:100%;max-width:330px;margin:6px auto 0;display:block;filter:drop-shadow(0 10px 18px rgba(0,0,0,.4))}.ornt{font-size:9px;fill:#fff;font-weight:600;paint-order:stroke;stroke:rgba(0,0,0,.55);stroke-width:2.5px}.twk{animation:twk 1.8s ease-in-out infinite}@keyframes twk{50%{opacity:.2}}
+.aq{margin:0 0 12px}.aq b{display:block;margin-bottom:6px}.aopts{display:flex;flex-wrap:wrap;gap:6px}.aopt{padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--glass);color:var(--fg);font:inherit;font-size:14px}.aopt.on{border-color:#3fe3f2;background:rgba(63,227,242,.18)}
+.ares{font-size:14px;padding:4px 0;text-align:left}.ares span{margin-right:6px}
 .wleft{font-size:14px;margin:0}.tseg{display:flex;gap:6px;padding:4px;margin:0 0 12px;border-radius:16px;background:var(--glass);border:1px solid var(--line)}.tseg button{flex:1;padding:10px 6px;border-radius:12px;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600}.tseg button.on{background:linear-gradient(135deg,#3fe3f2,#9a6bff);color:#0b0b14}
 .ochips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;flex-wrap:nowrap}.ochip{flex:none;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--fg);font:inherit;font-size:13px}
 .ochip.on{background:linear-gradient(135deg,#3fe3f2,#9a6bff);color:#0b0b14;border-color:transparent;font-weight:600}.ochip i{font-style:normal;opacity:.7;font-size:11px}
@@ -552,7 +560,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-07.1';
+const BUILD = '2026-12-19.1';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -2239,11 +2247,128 @@ function warLeft(end) { const ms = new Date(end) - Date.now(); if (ms > 3 * 8640
 function _warLeftOld(end) { const ms = new Date(end) - Date.now(); if (ms <= 0) return 'yakunlandi'; const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000); return h >= 24 ? `${Math.floor(h / 24)} kun ${h % 24} soat` : `${h} soat ${m} daqiqa`; }
 // O'yinlar (Qor jangi, Chess Crown) yashirilgan — qaytarish uchun false qiling
 var GAMES_OFF = true;
+// ---- Round 2 (Dec 2026): 3D-ish snowmen, duels, UniVoice archasi
+var WAR_OFF = false;
+const WAB = { 'ELT': 'ELT', 'IT': 'IT', 'Business Administration': 'BA', 'Accounting & Finance': 'AF', 'Business Management': 'BM', 'Tourism Management': 'TM', 'Boshqa yo‘nalishlar': 'Boshqa' };
+const wab = (t) => WAB[t] || t;
+let _svgN = 0;
+function snowDefs(p) {
+  return `<defs>
+  <radialGradient id="${p}s" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#e3eefc"/><stop offset="1" stop-color="#8fa9d6"/></radialGradient>
+  <radialGradient id="${p}c" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#6a6f80"/><stop offset="1" stop-color="#111318"/></radialGradient>
+  <linearGradient id="${p}o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb25a"/><stop offset="1" stop-color="#e2561e"/></linearGradient>
+  <linearGradient id="${p}h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b2f6b"/><stop offset=".45" stop-color="#5a4fd0"/><stop offset="1" stop-color="#1e2150"/></linearGradient>
+  <linearGradient id="${p}f" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b8325f"/><stop offset=".5" stop-color="#ff6f9e"/><stop offset="1" stop-color="#a02a52"/></linearGradient>
+  <linearGradient id="${p}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".5" stop-color="#f5c04a"/><stop offset="1" stop-color="#b7791f"/></linearGradient>
+  <radialGradient id="${p}sh" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  </defs>`;
+}
+function snowmanSVG(stage, size) {
+  const p = 'sm' + (++_svgN), W = 100, B = 132;
+  let o = `<ellipse cx="50" cy="${B}" rx="34" ry="7" fill="url(#${p}sh)"/>`;
+  if (stage === 0) o += `<path d="M20 ${B} Q50 ${B - 26} 80 ${B} Z" fill="url(#${p}s)"/>`;
+  if (stage >= 1) o += `<circle cx="50" cy="${B - 22}" r="24" fill="url(#${p}s)"/>`;
+  if (stage >= 2) o += `<circle cx="50" cy="${B - 58}" r="17" fill="url(#${p}s)"/>`;
+  if (stage >= 3) o += `<circle cx="50" cy="${B - 85}" r="13" fill="url(#${p}s)"/>`;
+  if (stage >= 4) o += `<circle cx="45" cy="${B - 88}" r="2.2" fill="url(#${p}c)"/><circle cx="55" cy="${B - 88}" r="2.2" fill="url(#${p}c)"/><path d="M50 ${B - 84} L66 ${B - 81} L50 ${B - 79} Z" fill="url(#${p}o)"/><circle cx="50" cy="${B - 62}" r="2" fill="url(#${p}c)"/><circle cx="50" cy="${B - 53}" r="2" fill="url(#${p}c)"/>`;
+  if (stage >= 5) o += `<rect x="38" y="${B - 74}" width="24" height="7" rx="3.5" fill="url(#${p}f)"/><path d="M56 ${B - 70} l4 16 l-7 0 z" fill="url(#${p}f)"/><rect x="33" y="${B - 99}" width="34" height="5" rx="2.5" fill="url(#${p}h)"/><rect x="39" y="${B - 117}" width="22" height="19" rx="3" fill="url(#${p}h)"/>`;
+  if (stage >= 6) o += `<path d="M34 ${B - 60} L14 ${B - 74} M18 ${B - 71} l-6 -2 M18 ${B - 71} l-2 -6 M66 ${B - 60} L86 ${B - 74} M82 ${B - 71} l6 -2 M82 ${B - 71} l2 -6" stroke="#7a4a22" stroke-width="2.6" stroke-linecap="round" fill="none"/>`;
+  if (stage >= 7) o += `<path d="M38 ${B - 117} L41 ${B - 132} L46 ${B - 121} L50 ${B - 136} L54 ${B - 121} L59 ${B - 132} L62 ${B - 117} Z" fill="url(#${p}g)" stroke="#8a5a12" stroke-width=".6"/><circle cx="50" cy="${B - 124}" r="2" fill="#5ad1ff"/>`;
+  return `<svg viewBox="0 -8 ${W} 150" width="${size}" height="${Math.round(size * 1.5)}" aria-hidden="true" class="smsvg${stage >= 7 ? ' gold' : ''}">${snowDefs(p)}${o}</svg>`;
+}
+const ORN_C = [['#ffd36b', '#c07a12'], ['#ff7aa8', '#b0255a'], ['#6fd3ff', '#1d6fb0'], ['#b49bff', '#5b3fc4'], ['#ff8a6b', '#c0391e'], ['#7ff0b8', '#1f8f5e']];
+function archaSVG(orns, starName) {
+  const p = 'ar' + (++_svgN);
+  let defs = `<defs><linearGradient id="${p}t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2fae63"/><stop offset=".6" stop-color="#16733f"/><stop offset="1" stop-color="#0b4a28"/></linearGradient>
+    <radialGradient id="${p}st" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff6c2"/><stop offset=".5" stop-color="#ffd24a"/><stop offset="1" stop-color="#ffb000" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${p}tr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a3414"/><stop offset=".5" stop-color="#9a6332"/><stop offset="1" stop-color="#4a2a10"/></linearGradient>`;
+  ORN_C.forEach((c, i) => { defs += `<radialGradient id="${p}o${i}" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></radialGradient>`; });
+  defs += '</defs>';
+  const tiers = [[150, 30, 92, 112], [150, 74, 120, 166], [150, 122, 148, 226]];
+  let o = `<ellipse cx="150" cy="252" rx="110" ry="10" fill="#000" opacity=".25"/><rect x="136" y="224" width="28" height="26" rx="3" fill="url(#${p}tr)"/>`;
+  tiers.forEach(([cx, top, hw, bot]) => {
+    o += `<path d="M${cx} ${top} L${cx + hw} ${bot} Q${cx} ${bot + 14} ${cx - hw} ${bot} Z" fill="url(#${p}t)"/>`;
+    o += `<path d="M${cx - hw + 8} ${bot - 2} Q${cx - hw / 2} ${bot + 8} ${cx} ${bot + 6} Q${cx + hw / 2} ${bot + 8} ${cx + hw - 8} ${bot - 2}" stroke="#eaf6ff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".85"/>`;
+  });
+  for (let i = 0; i < 18; i++) { const y = 50 + i * 10.5, w = 20 + (y - 40) * .55, x = 150 + Math.sin(i * 2.4) * w * .85; o += `<circle class="twk" style="animation-delay:${(i % 6) * .35}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8" fill="#fff7c8"/>`; }
+  const spots = []; for (let r = 0; r < 5; r++) { const y = 92 + r * 30, w = 28 + r * 22; const n = r + 2; for (let k = 0; k < n; k++) spots.push([150 - w + (2 * w) * (k + .5) / n, y + ((k % 2) * 6)]); }
+  orns.slice(0, spots.length).forEach((g, i) => { const [x, y] = spots[i]; o += `<line x1="${x.toFixed(1)}" y1="${(y - 12).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y - 8).toFixed(1)}" stroke="#d9c27a" stroke-width="1"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="url(#${p}o${i % ORN_C.length})"/><text x="${x.toFixed(1)}" y="${(y + 19).toFixed(1)}" text-anchor="middle" class="ornt">${esc(String(g.name || '').slice(0, 9))}</text>`; });
+  o += `<circle cx="150" cy="26" r="26" fill="url(#${p}st)"/><path d="M150 8 L155.5 21 L169 21 L158 29 L162 43 L150 35 L138 43 L142 29 L131 21 L144.5 21 Z" fill="#ffd24a" stroke="#c98a00" stroke-width="1"/>`;
+  return `<svg viewBox="0 0 300 268" class="archasvg" role="img" aria-label="Archa: ${orns.length} ta o‘yinchoq${starName ? ', yulduz — ' + esc(starName) : ''}">${defs}${o}</svg>`;
+}
+function warDuelsBlock(w) {
+  const me = w.me; if (!me) return '';
+  const list = (me.duels || []).map((d) => {
+    const st = d.settled ? (d.won === 'yes' ? '🏆 yutdingiz' : d.won === 'tie' ? '🤝 durang' : 'yutqazdingiz') : (() => { const ms = new Date(d.ends) - Date.now(); return ms > 0 ? `${Math.floor(ms / 3600000)} soat ${Math.floor(ms % 3600000 / 60000)} daqiqa qoldi` : 'hisoblanmoqda…'; })();
+    return `<div class="duel${d.settled ? ' done' : ''}"><div class="dside"><b>Siz</b><span>${esc(wab(me.team))}</span><i>${d.my}</i></div><div class="dvs">⚔️<span>${st}</span></div><div class="dside"><b>${esc(d.op)}</b><span>${esc(wab(d.opTeam))}</span><i>${d.their}</i></div></div>`;
+  }).join('');
+  return `<div class="glass box"><div class="label">⚔️ Duellar</div>${list || '<p class="small" style="margin:0 0 8px">Boshqa fakultetdagi do‘stingizni 1ga-1 duelga chaqiring: 24 soatda kim ko‘proq qor balli yig‘sa, jamoasiga <b>+10</b>.</p>'}
+    ${w.active ? `<button class="primary" data-act="warduel" style="width:100%;margin-top:8px">⚔️ Do‘stni duelga chaqirish</button>` : ''}</div>`;
+}
+function warCupBlock(w) {
+  const c = w.cup; if (!c || !c.table) return '';
+  const rows = c.table.filter((r) => r.cup > 0);
+  return `<div class="glass box cupbox"><div class="label">🏆 Qish kubogi</div>${rows.map((r, i) => `<div class="cuprow"><span>${['🥇', '🥈', '🥉'][i] || '▫️'}</span><b>${esc(wab(r.team))}</b><i>${r.cup} ochko</i></div>`).join('')}<p class="small" style="margin:6px 0 0">Har raund: 1-o‘rin 3, 2-o‘rin 2, 3-o‘rin 1 ochko. Qish oxirida eng ko‘p ochko — kubok.</p></div>`;
+}
+function warSnowmen(w) {
+  const b = w.board.filter((x) => x.team !== 'Boshqa yo‘nalishlar');
+  const names = w.stageNames || [];
+  return `<div class="smrow">${b.map((x) => `<div class="smcell${w.me && w.me.team === x.team ? ' me' : ''}">${snowmanSVG(x.stage || 0, 52)}<b>${esc(wab(x.team))}</b><span>${x.stage || 0}/7</span></div>`).join('')}</div>
+    ${w.me ? (() => { const mine = b.find((x) => x.team === w.me.team); if (!mine) return ''; const st = mine.stage || 0; const nxt = (w.steps || [])[st]; return `<p class="small" style="margin:8px 0 0;text-align:center">Jamoangiz qorbobosi: <b>${esc(names[st] || '')}</b>${nxt ? ` · keyingi bosqich o‘rtacha <b>${nxt}</b> ball` : ' · to‘liq qurildi 👑'}</p>`; })() : ''}`;
+}
+// UniVoice archasi
+S.archa = undefined; S.archaOwner = null; S.archaPick = [];
+async function loadArcha() { try { S.archa = await api(`/api/archa?owner=${encodeURIComponent(S.archaOwner || uid)}${TG_ID ? '&uid=' + encodeURIComponent(uid) : ''}`); } catch (e) { S.archa = null; } }
+function archaQuiz(a, title, act, btn) {
+  return `<div class="glass box"><div class="label">${title}</div>${a.questions.map((q, i) => `<div class="aq"><b>${i + 1}. ${esc(q[0])}</b><div class="aopts">${q[1].map((o, j) => `<button class="aopt${S.archaPick[i] === j ? ' on' : ''}" data-archaa="${i}:${j}">${esc(o)}</button>`).join('')}</div></div>`).join('')}
+    <button class="primary" data-act="${act}" style="width:100%;margin-top:6px">${btn}</button></div>`;
+}
+function viewArcha() {
+  const a = S.archa;
+  if (a === undefined) return head('Archa') + '<div class="skeleton" style="height:360px"></div>';
+  if (!a) return head('Archa') + '<div class="glass box"><p class="small">Archani yuklab bo‘lmadi. Qayta urinib ko‘ring.</p></div>';
+  const orns = a.guesses || []; const star = orns[0] && orns[0].score >= 5 ? orns[0].name : '';
+  const tree = `<div class="glass box archabox"><div class="atitle">${a.isMe ? 'Mening archam' : esc(a.name) + 'ning archasi'}</div><div class="small" style="text-align:center">${orns.length ? `${orns.length} do‘st o‘yinchoq osdi` : 'Hali o‘yinchoq yo‘q — birinchisi kim bo‘ladi?'}</div>${archaSVG(orns, star)}${star ? `<div class="small" style="text-align:center">⭐ Yulduz: <b>${esc(star)}</b> · ${orns[0].score}/7</div>` : ''}</div>`;
+  const board = orns.length ? `<div class="glass box"><div class="label">Kim eng yaxshi biladi?</div>${orns.slice(0, 10).map((g, i) => `<div class="cuprow${g.me ? ' mine' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</span><b>${esc(g.name)}</b><i>${g.score}/7</i></div>`).join('')}</div>` : '';
+  if (a.isMe && !a.exists) return head('Archa') + `<div class="glass box archabox"><div class="atitle">🎄 UniVoice archasi</div><p class="small" style="text-align:center;margin:4px 0 0">Do‘stlaringdan kim seni eng yaxshi biladi? 7 ta savolga o‘zing haqingda javob ber, havolani tarqat — har bir do‘sting archangga ismli o‘yinchoq osadi.</p>${archaSVG([], '')}</div>` + archaQuiz(a, 'O‘zing haqingda', 'archasave', '🎄 Archamni yaratish');
+  if (a.isMe) return head('Archa') + tree + `<div class="glass box"><button class="primary" data-act="archashare" style="width:100%">📣 Do‘stlarga yuborish</button><p class="small" style="margin:8px 0 0">Har bir do‘sting havola orqali kelsa — jamoang (${esc(wab(a.team || ''))}) uchun qor jangida <b>+3</b>, yangi a’zo bo‘lsa <b>+5</b> ball.</p></div>` + board;
+  if (!a.exists) return head('Archa') + `<div class="glass box archabox"><div class="atitle">${esc(a.name)} hali archasini yaratmagan</div>${archaSVG([], '')}<button class="primary" data-act="archamine" style="width:100%">🎄 O‘z archamni yaratish</button></div>`;
+  if (!a.myGuess) return head('Archa') + `<div class="glass box archabox"><div class="atitle">${esc(a.name)} seni sinayapti 😏</div><p class="small" style="text-align:center;margin:4px 0 0">${esc(a.name)} haqida 7 ta savol. Qanchalik yaxshi bilasan? Javobingdan keyin archaga sening ismingli o‘yinchoq osiladi.</p></div>` + archaQuiz(a, esc(a.name) + ' haqida', 'archaguess', '🎁 Javob berish');
+  const right = a.correct || [];
+  const res = `<div class="glass box"><div class="atitle">Sen ${esc(a.name)}ni <b>${a.myGuess.score}/7</b> bilding${a.myGuess.score === 7 ? ' ⭐' : ''}</div>${a.questions.map((q, i) => `<div class="ares ${a.myGuess.answers[i] === right[i] ? 'ok' : 'no'}"><span>${a.myGuess.answers[i] === right[i] ? '✅' : '❌'}</span>${esc(q[0])} — <b>${esc(q[1][right[i]] || '')}</b></div>`).join('')}<button class="primary" data-act="archamine" style="width:100%;margin-top:10px">🎄 O‘z archamni yaratish</button></div>`;
+  return head('Archa') + res + tree + board;
+}
+async function archaSave(guess) {
+  const a = S.archa; if (!a) return;
+  if (S.archaPick.length !== a.questions.length || S.archaPick.some((x) => x === undefined)) return toast('Hamma 7 ta savolga javob bering');
+  if (!needProfile(null)) return;
+  try {
+    if (guess) { const r = await api('/api/archa/guess', { method: 'POST', body: { uid, owner: a.owner, answers: S.archaPick } }); toast(`🎁 O‘yinchoq osildi! ${r.score}/7`); }
+    else { await api('/api/archa/create', { method: 'POST', body: { uid, answers: S.archaPick } }); toast('🎄 Archangiz tayyor! Endi do‘stlarga yuboring'); }
+    S.archaPick = []; await loadArcha(); render(); window.scrollTo(0, 0);
+  } catch (e) { toast(e.message); }
+}
+function archaShare() {
+  const tgId = String(uid).replace(/^tg/, '');
+  const link = `https://t.me/${BOT_NAME}?start=archa_${tgId}`;
+  const text = '🎄 Meni qanchalik yaxshi bilasan? Archamga o‘yinchoq os — 7 ta savol, 30 soniya 👉';
+  const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+  if (TG && TG.openTelegramLink) TG.openTelegramLink(url); else copyText(text + '\n' + link).then((ok) => toast(ok ? 'Nusxalandi — do‘stlaringizga yuboring' : 'Nusxalab bo‘lmadi'));
+}
+function warDuel() {
+  const me = S.war && S.war.me; if (!me) return;
+  const tgId = String(uid).replace(/^tg/, '');
+  const link = `https://t.me/${BOT_NAME}?start=duel_${tgId}`;
+  const text = `⚔️ Seni qor duelga chaqiraman! Men ${wab(me.team)} uchun o‘ynayman. 24 soat — kim ko‘proq qor otadi? 👉`;
+  const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+  if (TG && TG.openTelegramLink) TG.openTelegramLink(url); else copyText(text + '\n' + link).then((ok) => toast(ok ? 'Nusxalandi — do‘stingizga yuboring' : 'Nusxalab bo‘lmadi'));
+}
+
 function warBanner() {
-  if (GAMES_OFF) return '';
+  if (WAR_OFF) return '';
   const w = S.war; if (!w || !w.active) return '';
   const me = w.me, top = w.board[0];
-  return `<button class="cdown warban" data-tab="qorjang"><span class="ci" aria-hidden="true">❄️</span><span class="ct"><span class="cl">Fakultetlar qor jangi · ${warLeft(w.end)}</span><b>${me ? (top.points ? `${esc(me.team)} — ${me.place}-o‘rinda` : `Jamoangiz: ${esc(me.team)}`) : (top.points ? `Yetakchi: ${esc(top.team)}` : 'Hamma 0 dan boshlayapti')}</b></span><span class="cn"><b>${me ? me.left : '🏆'}</b>${me ? 'qor' : ''}</span></button>`;
+  return `<button class="cdown warban" data-tab="qorjang"><span class="ci" aria-hidden="true">❄️</span><span class="ct"><span class="cl">Qor jangi · ${w.round || 1}-raund · ${warLeft(w.end)}</span><b>${me ? (top.points ? `${esc(wab(me.team))} — ${me.place}-o‘rinda` : `Jamoangiz: ${esc(wab(me.team))}`) : (top.points ? `Yetakchi: ${esc(wab(top.team))}` : 'Hamma 0 dan boshlayapti')}</b></span><span class="cn"><b>${me ? me.left : '🏆'}</b>${me ? 'qor' : ''}</span></button>`;
 }
 // ---------- Millat Umidi Chess Crown: 6 fakultet, har talaba bitta dona, har jamoada bitta yashirin shoh
 S.cc = undefined; S.ccRes = null;
@@ -2343,17 +2468,17 @@ function viewQorjang() {
   if (w === undefined) return head('Qor jangi') + '<div class="skeleton" style="height:320px"></div>';
   if (!w) return head('Qor jangi') + '<div class="glass box"><p class="small">Yuklab bo‘lmadi. Qayta urinib ko‘ring.</p></div>';
   const max = Math.max(1, ...w.board.map((b) => b.avg)); const me = w.me;
-  const rows = w.board.map((b, i) => `<div class="wrow${me && me.team === b.team ? ' me' : ''}"><span class="wn">${i === 0 && b.points ? '🏆' : i + 1}</span><span class="wt">${esc(b.team)}<i>${b.members} a’zo · ${b.points} ball${b.hits ? ` · 💥 ${b.hits} qor yedi` : ''}</i></span><span class="wb"><span style="width:${Math.round(b.avg / max * 100)}%"></span></span><b class="wa">${b.avg.toFixed(1)}</b>${me && w.active && me.team !== b.team ? `<button class="wshot${(me.revenge || []).includes(b.team) ? ' rev' : ''}" data-act="warthrow" data-team="${esc(b.team)}" aria-label="${esc(b.team)} jamoasiga qor otish">${(me.revenge || []).includes(b.team) ? '🔥 Qasos ×2' : '❄️ Ot'}</button>` : '<span class="wshot0"></span>'}</div>`).join('');
-  const feed = (w.feed || []).map((f) => `<div class="wf"><b>${esc(f.who)}</b> · ${esc(f.team)} <span>${f.kind === 'throw' ? (f.target ? `→ ${esc(f.target)}’ga ${f.points > 1 ? 'qasos qori 🔥 +2' : 'qor otdi 💥'}` : '❄️ +1') : f.kind === 'invite' ? '🎉 yangi a’zo +5' : '🤝 do‘st +3'}</span></div>`).join('') || '<p class="small">Hali hech kim qor otmadi. Birinchi bo‘ling!</p>';
+  const rows = w.board.map((b, i) => `<div class="wrow${me && me.team === b.team ? ' me' : ''}"><span class="wn">${i === 0 && b.points ? '🏆' : i + 1}</span><span class="wt">${esc(wab(b.team))}<i>${b.members} a’zo · ${b.points} ball${b.hits ? ` · 💥 ${b.hits}` : ''}</i></span><span class="wb"><span style="width:${Math.round(b.avg / max * 100)}%"></span></span><b class="wa">${b.avg.toFixed(1)}</b>${me && w.active && me.team !== b.team ? `<button class="wshot${(me.revenge || []).includes(b.team) ? ' rev' : ''}" data-act="warthrow" data-team="${esc(b.team)}" aria-label="${esc(b.team)} jamoasiga qor otish">${(me.revenge || []).includes(b.team) ? '🔥 ×2' : '❄️ Ot'}</button>` : '<span class="wshot0"></span>'}</div>`).join('');
+  const feed = (w.feed || []).map((f) => `<div class="wf"><b>${esc(f.who)}</b> · ${esc(wab(f.team))} <span>${f.kind === 'throw' ? (f.target ? `→ ${esc(wab(f.target))}’ga ${f.points > 1 ? 'qasos qori 🔥 +2' : 'qor otdi 💥'}` : '❄️ +1') : f.kind === 'invite' ? '🎉 yangi a’zo +5' : f.kind === 'duel' ? `⚔️ duel ${f.points >= 10 ? 'g‘alabasi +10' : 'durang +5'}` : '🤝 do‘st +3'}</span></div>`).join('') || '<p class="small">Hali hech kim qor otmadi. Birinchi bo‘ling!</p>';
   const mine = !TG_ID ? '<p class="small">O‘ynash uchun Telegram orqali kiring.</p>'
     : !me ? '<p class="small" style="margin:0 0 10px">Jamoangiz yo‘nalishingizga qarab belgilanadi.</p><button class="primary" data-tab="profil">Yo‘nalishni tanlash</button>'
-    : `<div class="wme"><div><b>Jamoangiz: ${esc(me.team)}</b><span class="small">${w.board[0].points ? me.place + '-o‘rin · ' : ''}siz ${me.points} ball keltirdingiz</span></div></div>
-      ${w.active ? `<p class="wleft">❄️ Bugun yana <b>${me.left}</b> ta qor otishingiz mumkin — yuqoridagi raqib jamoa yonidagi <b>«Ot»</b> tugmasini bosing.${(me.revenge || []).length ? ` <b>🔥 ${me.revenge.map(esc).join(', ')}</b> sizga qor otdi — qasos qori ikki baravar!` : ''}</p>
-      <button class="btn" data-act="warinvite" style="width:100%;margin-top:8px">📣 Do‘stlaringizni musobaqaga chaqiring</button>
-      <p class="small" style="margin:8px 0 0">Do‘stingiz havolani ochsa <b>+3</b>, yangi a’zo bo‘lib kelsa <b>+5</b> ball.</p>` : '<p class="small">Qor jangi yakunlandi 🏁</p>'}`;
-  return head('Qor jangi') + `<div class="glass box"><div class="schhead"><div class="label" style="margin:0">❄️ Fakultetlar qor jangi</div><span class="small">⛄ ${warLeft(w.end)}</span></div>
-    <p class="small" style="margin:6px 0 10px">Jang ko‘chada qor erigunicha davom etadi. G‘olib — har a’zoga eng ko‘p ball to‘plagan fakultet: a’zolari profilida ❄️ «Qor chempioni» belgisi paydo bo‘ladi va butun universitetga tabriklanadi.</p>${rows}</div>
-    <div class="glass box">${mine}</div>
+    : `<div class="wme"><div><b>Jamoangiz: ${esc(wab(me.team))}</b><span class="small">${w.board[0].points ? me.place + '-o‘rin · ' : ''}siz ${me.points} ball keltirdingiz</span></div></div>
+      ${w.active ? `<p class="wleft">❄️ Bugun yana <b>${me.left}</b> ta qor — raqib jamoa yonidagi <b>«Ot»</b> tugmasini bosing.${(me.revenge || []).length ? ` <b>🔥 ${me.revenge.map((t) => esc(wab(t))).join(', ')}</b> sizga qor otdi — qasos qori ikki baravar!` : ''}</p>
+      <button class="btn" data-act="warinvite" style="width:100%;margin-top:8px">📣 Do‘stlarni yordamga chaqirish</button>` : '<p class="small">Raund yakunlandi 🏁 Qor yana yog‘sa — yangi raund!</p>'}`;
+  const archa = TG_ID ? `<button class="glass box archacta" data-act="archamine"><span class="aci">🎄</span><span><b>${me && me.archa ? 'Archam' : 'Archangni yarat'}</b><span class="small">Do‘stlaring seni qanchalik biladi? Har biri jamoangga +3/+5</span></span></button>` : '';
+  return head('Qor jangi') + `<div class="glass box smbox"><div class="schhead"><div class="label" style="margin:0">❄️ ${w.round || 1}-raund · qorbobolar</div><span class="small">⛄ ${warLeft(w.end)}</span></div>${warSnowmen(w)}</div>
+    <div class="glass box">${rows}<p class="small" style="margin:8px 0 0">G‘olib — har a’zoga eng ko‘p ball to‘plagan fakultet (jamoa ballari ÷ a’zolar soni).</p></div>
+    <div class="glass box">${mine}</div>${warDuelsBlock(w)}${archa}${warCupBlock(w)}
     <div class="glass box"><div class="label">Jonli lenta</div>${feed}</div>`;
 }
 async function warThrow(btn) {
@@ -2441,6 +2566,7 @@ function setSnow() {
 function viewKoproq() {
   const light = document.documentElement.getAttribute('data-theme') === 'light';
   const rows = [
+    ...(WAR_OFF ? [] : [['qorjang', '❄️', 'Qor jangi', '2-raund · qorbobo, duel, Qish kubogi'], ['archa', '🎄', 'UniVoice archasi', 'Do‘stlaring seni qanchalik yaxshi biladi?']]),
     ['kalendar', '📅', 'Kalendar', 'Bayramlar, dam olish kunlari, sessiya'],
     ['karyera', '💼', 'Karyera', 'MUU Career vakansiyalari · mos ish haqida xabar'],
     ['klublar', '🏛', 'Klublar', 'Shaxmat, kitobxonlar va boshqa klublar · +5 ball'],
@@ -2523,7 +2649,7 @@ function render() {
   const nav = $('nav'); if (nav) nav.hidden = !!S.gate;
   if (S.gate) { app.innerHTML = viewGate(); mountGate(); return; }
   const y = window.scrollY;
-  app.innerHTML = S.tab === 'ovoz' ? viewOvoz() : S.tab === 'odamlar' ? viewOdamlar() : S.tab === 'tadbirlar' ? viewTadbirlar() : S.tab === 'market' ? viewMarket() : S.tab === 'jamoa' ? viewJamoa() : S.tab === 'bolim' ? viewBolim() : S.tab === 'koproq' ? viewKoproq() : S.tab === 'karyera' ? viewKaryera() : S.tab === 'kalendar' ? viewKalendar() : S.tab === 'qorjang' ? viewQorjang() : S.tab === 'imkon' ? viewImkon() : S.tab === 'klublar' ? viewKlublar() : S.tab === 'volontyor' ? viewVolontyor() : S.tab === 'chess' ? viewChess() : viewProfil();
+  app.innerHTML = S.tab === 'ovoz' ? viewOvoz() : S.tab === 'odamlar' ? viewOdamlar() : S.tab === 'tadbirlar' ? viewTadbirlar() : S.tab === 'market' ? viewMarket() : S.tab === 'jamoa' ? viewJamoa() : S.tab === 'bolim' ? viewBolim() : S.tab === 'koproq' ? viewKoproq() : S.tab === 'karyera' ? viewKaryera() : S.tab === 'kalendar' ? viewKalendar() : S.tab === 'qorjang' ? viewQorjang() : S.tab === 'archa' ? viewArcha() : S.tab === 'imkon' ? viewImkon() : S.tab === 'klublar' ? viewKlublar() : S.tab === 'volontyor' ? viewVolontyor() : S.tab === 'chess' ? viewChess() : viewProfil();
   window.scrollTo(0, y);
   const navTab = S.tab === 'chess' ? 'ovoz' : ['market', 'jamoa', 'bolim', 'koproq', 'klublar', 'volontyor'].includes(S.tab) ? 'koproq' : S.tab;
   document.querySelectorAll('nav button').forEach((b) => b.toggleAttribute('aria-current', false) || (b.dataset.tab === navTab && b.setAttribute('aria-current', 'page')));
@@ -3063,6 +3189,12 @@ document.addEventListener('click', async (e) => {
   if (d.act === 'ccinvite') return ccInvite();
   if (d.act === 'warthrow') return warThrow(t);
   if (d.act === 'warinvite') return warInvite();
+  if (d.act === 'warduel') return warDuel();
+  if (d.archaa) { const [i, j] = d.archaa.split(':').map(Number); S.archaPick[i] = j; render(); return; }
+  if (d.act === 'archasave') return archaSave(false);
+  if (d.act === 'archaguess') return archaSave(true);
+  if (d.act === 'archashare') return archaShare();
+  if (d.act === 'archamine') { S.archaOwner = null; S.archa = undefined; S.archaPick = []; S.tab = 'archa'; render(); window.scrollTo(0, 0); await loadArcha(); render(); return; }
   if (d.oppcat !== undefined) { S.oppCat = d.oppcat; S.oppOpen = null; S.opp = undefined; render(); loadOpps().then(render); return; }
   if (d.tadseg) { S.tadSeg = d.tadseg; render(); if (d.tadseg === 'imkon') { if (S.opp === undefined) loadOpps().then(render); } else if (S.events === null) loadEvents().then(render); return; }
   if (d.oppsub) return oppSub(d.oppsub);
@@ -3142,6 +3274,7 @@ async function refresh() {
   else if (S.tab === 'karyera') await loadJobs();
   else if (S.tab === 'kalendar') await Promise.all([loadCalendar(), loadSchedule()]);
   else if (S.tab === 'qorjang') await loadWar();
+  else if (S.tab === 'archa') await loadArcha();
   else if (S.tab === 'imkon') await loadOpps();
   else if (S.tab === 'klublar') await Promise.all([loadClubs(), checkAdmin()]);
   else if (S.tab === 'volontyor') await Promise.all([loadVol(), loadMe(), loadClubs(), checkAdmin()]);
@@ -3157,7 +3290,7 @@ function startApp() {
 }
 const boot = async () => {
   render();
-  await Promise.all([checkAdmin(), loadMe(), loadStats(), loadProblems(), UV ? loadCalendar() : null, UV && !GAMES_OFF ? loadWar() : null, UV && !GAMES_OFF ? loadChess() : null]);
+  await Promise.all([checkAdmin(), loadMe(), loadStats(), loadProblems(), UV ? loadCalendar() : null, UV && !WAR_OFF ? loadWar() : null, UV && !GAMES_OFF ? loadChess() : null]);
   if (UV) setSnow();
   render();
   let guestMode = false; try { guestMode = sessionStorage.getItem('uv_guest') === '1'; } catch (e) {}
@@ -3168,6 +3301,7 @@ const boot = async () => {
   if (sp.startsWith('job_')) { S.tab = 'jamoa'; await loadTeamData(); render(); positionSheet(sp.slice(4)); }
   const want = new URLSearchParams(location.search).get('open') || location.hash.slice(1);
   const jobLink = (want || '').match(/^karyera(?:_(\d+))?$/);
+  const archaLink = ((new URLSearchParams(location.search).get('archa') || '').match(/^tg\d+$/) || [])[0] || (sp.match(/^archa_(\d+)$/) ? 'tg' + sp.slice(6) : (want === 'archa' ? (TG_ID ? uid : '') : ''));
   const clubLinkId = (sp.match(/^club_(\d+)$/) || (want || '').match(/^club_(\d+)$/) || [])[1];
   if (sp.startsWith('job_')) {}
   else if (clubLinkId) {
@@ -3176,10 +3310,12 @@ const boot = async () => {
     if (c && !c.joined && sp) { try { await api(`/api/clubs/${c.id}/join`, { method: 'POST', body: { uid } }); toast(`${c.name} klubiga qo‘shildingiz`); await loadClubs(); render(); } catch (e) {} }
     clubSheet(clubLinkId);
   }
+  else if (archaLink) { S.archaOwner = archaLink; S.tab = 'archa'; render(); await loadArcha(); render(); }
   else if (want === 'imkon' || sp === 'imkon') { S.tab = 'tadbirlar'; S.tadSeg = 'imkon'; render(); await loadOpps(); render(); }
   else if (!GAMES_OFF && (want === 'chess' || sp === 'chess')) { S.tab = 'chess'; render(); await loadChess(); render(); }
-  else if (!GAMES_OFF && (want === 'qorjang' || sp === 'qorjang')) { S.tab = 'qorjang'; render(); await loadWar(); render(); }
+  else if (!WAR_OFF && (want === 'qorjang' || sp === 'qorjang')) { S.tab = 'qorjang'; render(); await loadWar(); render(); }
   else if (want === 'kalendar' || sp === 'kalendar') { S.tab = 'kalendar'; render(); await loadSchedule(); render(); }
+  else if (want === 'kerak') { S.tab = 'ovoz'; render(); const go = () => { newProblemSheet(); setTimeout(() => { const t = $('#xp-text'); if (t) { t.value = '#kerak '; t.focus(); } }, 80); }; if (needProfile(go)) go(); }
   else if (want === 'post') { S.tab = 'ovoz'; render(); if (needProfile(() => newProblemSheet())) newProblemSheet(); }
   else if (want === 'klublar') { S.tab = 'klublar'; await loadClubs(); render(); }
   else if (want === 'volontyor') { S.tab = 'volontyor'; await Promise.all([loadVol(), loadClubs()]); render(); }
@@ -3187,7 +3323,7 @@ const boot = async () => {
   else if (want === 'bolim' && S.head) { S.tab = 'bolim'; await loadHead(); render(); }
   else if (want === 'jamoa') { S.tab = 'jamoa'; await loadTeamData(); render(); }
   else if ((want === 'profil' || sp === 'profil') && !S.offline) { store.set('bk_welcome', '1'); profileSheet(false); }
-  if (!S.offline && !sp.startsWith('job_') && !clubLinkId && !jobLink && want !== 'profil' && want !== 'post' && want !== 'kalendar' && want !== 'qorjang' && sp !== 'qorjang' && want !== 'chess' && sp !== 'chess' && want !== 'imkon' && sp !== 'imkon' && sp !== 'profil') {
+  if (!S.offline && !archaLink && !sp.startsWith('job_') && !clubLinkId && !jobLink && want !== 'profil' && want !== 'post' && want !== 'kerak' && want !== 'kalendar' && want !== 'qorjang' && sp !== 'qorjang' && want !== 'chess' && sp !== 'chess' && want !== 'imkon' && sp !== 'imkon' && sp !== 'profil') {
     const next = () => { if (!store.get('bk_welcome') && profileEmpty(S.me)) welcomeSheet(); else if (!S.me) profileSheet(true); };
     if (!store.get('bk_onb')) onboardSheet(next); else next();
   }
