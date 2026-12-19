@@ -2329,7 +2329,7 @@ function viewArcha() {
   const board = orns.length ? `<div class="glass box"><div class="label">Kim eng yaxshi biladi?</div>${orns.slice(0, 10).map((g, i) => `<div class="cuprow${g.me ? ' mine' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</span><b>${esc(g.name)}</b><i>${g.score}/7</i></div>`).join('')}</div>` : '';
   if (a.isMe && !a.exists) return H + `<div class="glass box archabox"><div class="atitle">❄️ Qor to‘pi xati</div><p class="small" style="text-align:center;margin:4px 0 0">Do‘stlaringdan kim seni eng yaxshi biladi? O‘zing haqingda 7 ta savolga javob ber, havolani tarqat. Har bir do‘sting topishga urinadi va senga qor to‘pi otadi — ichida sen haqingda bitta jumla bo‘ladi. Uni faqat sen o‘qiysan.</p>${archaSVG([])}</div>` + archaQuiz(a, 'O‘zing haqingda', 'archasave', '❄️ Boshlash');
   if (a.isMe) {
-    const notes = orns.filter((g) => g.note).map((g) => `<div class="qnote"><div class="qnh"><b>${esc(g.name)}</b><span>${g.score}/7</span><button class="qdel" data-archahide="${esc(g.gid)}" aria-label="Yashirish">✕</button></div><p>«${esc(g.note)}»</p></div>`).join('');
+    const notes = orns.filter((g) => g.note).map((g) => `<div class="qnote"><div class="qnh"><b>${esc(g.name)}</b><span>${g.score}/7</span><button class="qdel" data-archahide="${esc(g.gid)}" aria-label="Jumlani yashirish">✕</button></div><p>«${esc(g.note)}»</p></div>`).join('');
     return H + pileBox + `<div class="glass box"><button class="primary" data-act="archashare" style="width:100%">📣 Do‘stlarga yuborish</button><p class="small" style="margin:8px 0 0">Do‘sting havola orqali kelsa — jamoang (${esc(wab(a.team || ''))}) uchun qor jangida <b>+3</b>, yangi a’zo bo‘lsa <b>+5</b> ball.</p></div>`
       + (notes ? `<div class="glass box"><div class="label">Qor to‘plari ichida 🔒 faqat sizga</div>${notes}</div>` : '') + board;
   }
@@ -3193,7 +3193,7 @@ document.addEventListener('click', async (e) => {
   if (d.act === 'warinvite') return warInvite();
   if (d.act === 'warduel') return warDuel();
   if (d.archaa) { const [i, j] = d.archaa.split(':').map(Number); S.archaPick[i] = j; render(); return; }
-  if (d.archahide) { try { await api('/api/archa/hide', { method: 'POST', body: { uid, guest: d.archahide } }); toast('Yashirildi'); await loadArcha(); render(); } catch (err) { toast(err.message); } return; }
+  if (d.archahide) { try { await api('/api/archa/hide', { method: 'POST', body: { uid, guest: d.archahide } }); toast('Jumla yashirildi — qor to‘pi joyida qoldi'); await loadArcha(); render(); } catch (err) { toast(err.message); } return; }
   if (d.act === 'archasave') return archaSave(false);
   if (d.act === 'archaguess') return archaSave(true);
   if (d.act === 'archashare') return archaShare();
