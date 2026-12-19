@@ -769,9 +769,9 @@ async function tgWebhook(req) {
       const hv = host !== me ? (await q('SELECT name, major FROM users WHERE id=$1', [host])).rows[0] : null;
       const base = WEBAPP_URL ? WEBAPP_URL.replace(/[?#].*$/, '') : '';
       if (dm2[1] === 'archa') {
-        const kb = { inline_keyboard: base ? [[{ text: hv ? '🎄 Archaga o‘yinchoq osish' : '🎄 Archamni ochish', web_app: { url: `${base}?archa=${host}` } }]] : [] };
+        const kb = { inline_keyboard: base ? [[{ text: hv ? '❄️ Javob berib, qor to‘pi otish' : '☃️ Qor uyumimni ochish', web_app: { url: `${base}?archa=${host}` } }]] : [] };
         await tg('sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', reply_markup: kb,
-          text: hv ? `🎄 <b>${esc(callName(hv.name))}ning archasi</b>\n\nU seni qanchalik yaxshi bilishingni tekshirmoqchi: 7 ta savol, 30 soniya. Javob berganingda archasiga sening ismingli o‘yinchoq osiladi 🎁` : '🎄 Archangizni oching 👇' });
+          text: hv ? `☃️ <b>${esc(callName(hv.name))} seni sinayapti!</b>\n\nU haqida 7 ta savol — qanchalik yaxshi bilasan? Oxirida unga qor to‘pi otasan: ichiga u haqida bitta jumla yozasan ❄️ (buni faqat uning o‘zi o‘qiydi)` : '☃️ Qor uyumingizni oching 👇' });
         if (hv) await warInviteAward(host, me, existed, myName);
         return json({ ok: true });
       }
@@ -2316,7 +2316,8 @@ async function route(req) {
     if (!/^tg\d+$/.test(owner)) return bad('Archa topilmadi', 404);
     const o = (await q('SELECT u.name, u.major, a.owner FROM users u LEFT JOIN archa a ON a.owner=u.id WHERE u.id=$1', [owner])).rows[0];
     if (!o) return bad('Archa topilmadi', 404);
-    const guesses = (await q('SELECT g.guest, g.score, u.name FROM archa_guess g LEFT JOIN users u ON u.id=g.guest WHERE g.owner=$1 ORDER BY g.score DESC, g.created_at LIMIT 40', [owner])).rows.map((r) => ({ name: callName(r.name), score: r.score, me: r.guest === uid }));
+    const own = owner === uid && validUid(uid);
+    const guesses = (await q('SELECT g.guest, g.score, g.note, g.hidden, u.name FROM archa_guess g LEFT JOIN users u ON u.id=g.guest WHERE g.owner=$1 AND NOT g.hidden ORDER BY g.score DESC, g.created_at LIMIT 60', [owner])).rows.map((r) => ({ name: callName(r.name), score: r.score, me: r.guest === uid, ...(own ? { note: r.note || '', gid: r.guest } : {}) }));
     const mine = validUid(uid) ? (await q('SELECT score, answers FROM archa_guess WHERE owner=$1 AND guest=$2', [owner, uid])).rows[0] : null;
     let correct = null; if (mine || owner === uid) correct = ((await q('SELECT answers FROM archa WHERE owner=$1', [owner])).rows[0] || {}).answers || null;
     return json({ owner, name: callName(o.name), team: warTeam(o.major), exists: !!o.owner, isMe: owner === uid, questions: ARCHA_Q, guesses, myGuess: mine ? { score: mine.score, answers: mine.answers } : null, correct, total: guesses.length });
@@ -2325,8 +2326,13 @@ async function route(req) {
     if (!validUid(body.uid) || !(await userExists(body.uid))) return bad('Avval profilni to‘ldiring', 401);
     const a = Array.isArray(body.answers) ? body.answers.map(Number) : [];
     if (a.length !== ARCHA_Q.length || a.some((x, i) => !(x >= 0 && x < ARCHA_Q[i][1].length))) return bad('Hamma savolga javob bering');
-    if ((await q('SELECT 1 x FROM archa_guess WHERE owner=$1', [body.uid])).rowCount) return bad('Archangizga o‘yinchoq osilgan — javoblarni endi o‘zgartirib bo‘lmaydi');
+    if ((await q('SELECT 1 x FROM archa_guess WHERE owner=$1', [body.uid])).rowCount) return bad('Sizga qor to‘plari otilgan — javoblarni endi o‘zgartirib bo‘lmaydi');
     await q('INSERT INTO archa (owner, answers) VALUES ($1,$2) ON CONFLICT (owner) DO UPDATE SET answers=$2 RETURNING 1 x', [body.uid, a]);
+    return json({ ok: true });
+  }
+  if (p === '/api/archa/hide' && m === 'POST') {
+    if (!validUid(body.uid)) return bad('Ruxsat yo‘q', 401);
+    await q('UPDATE archa_guess SET hidden=true WHERE owner=$1 AND guest=$2 RETURNING 1 x', [body.uid, String(body.guest || '')]);
     return json({ ok: true });
   }
   if (p === '/api/archa/guess' && m === 'POST') {
@@ -2336,11 +2342,14 @@ async function route(req) {
     const a = Array.isArray(body.answers) ? body.answers.map(Number) : [];
     if (a.length !== ARCHA_Q.length) return bad('Hamma savolga javob bering');
     const score = a.filter((x, i) => x === ar.answers[i]).length;
-    const r = await q('INSERT INTO archa_guess (owner, guest, score, answers) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING 1 x', [owner, body.uid, score, a]);
-    if (!r.rowCount) return bad('Siz bu archaga allaqachon o‘yinchoq osgansiz');
+    const note = String(body.note || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (note.length < 3) return bad('Qor to‘pi ichiga bitta jumla yozing');
+    if (/https?:|t\.me\/|@\w{4,}/i.test(note)) return bad('Havola yoki @username yozib bo‘lmaydi');
+    const r = await q('INSERT INTO archa_guess (owner, guest, score, answers, note) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING 1 x', [owner, body.uid, score, a, note]);
+    if (!r.rowCount) return bad('Siz unga allaqachon qor to‘pi otgansiz');
     const gn = callName(((await q('SELECT name FROM users WHERE id=$1', [body.uid])).rows[0] || {}).name);
     const base = WEBAPP_URL ? WEBAPP_URL.replace(/[?#].*$/, '') : '';
-    const note = { chat_id: owner.slice(2), parse_mode: 'HTML', text: `🎄 <b>${esc(gn)}</b> archangizga o‘yinchoq osdi! U sizni <b>${score}/7</b> bildi${score === 7 ? ' — mukammal! ⭐' : score <= 2 ? ' — hali tanishishingiz kerak ekan 😄' : ''}.`, reply_markup: base ? { inline_keyboard: [[{ text: '🎄 Archamni ko‘rish', web_app: { url: `${base}?archa=${owner}` } }]] } : undefined };
+    const note = { chat_id: owner.slice(2), parse_mode: 'HTML', text: `❄️ <b>${esc(gn)}</b> sizga qor to‘pi otdi! U sizni <b>${score}/7</b> bildi${score === 7 ? ' — mukammal! ⭐' : score <= 2 ? ' — hali tanishishingiz kerak ekan 😄' : ''}.\n\nTo‘p ichida bir jumla bor — ochib o‘qing 👇`, reply_markup: base ? { inline_keyboard: [[{ text: '☃️ Qor to‘pini ochish', web_app: { url: `${base}?archa=${owner}` } }]] } : undefined };
     const r1 = await tg('sendMessage', note).catch(() => null);
     if (!(r1 && r1.ok) && moved()) await tg('sendMessage', { ...note, reply_markup: undefined }, OLD_TOKEN).catch(() => {});
     return json({ ok: true, score, correct: ar.answers });
@@ -3762,8 +3771,8 @@ async function war2Job(to, budgetMs = 0) {
       : team === WAR_OTHER ? `Siz <b>${esc(WAR_OTHER)}</b> jamoasidasiz.`
       : team === leader ? `Siz <b>${ab(team)}</b> uchun o‘ynaysiz — 1-raund chempioni. Endi hamma sizni quvadi, kubokni himoya qiling! 🛡`
       : `Siz <b>${ab(team)}</b> uchun o‘ynaysiz. Bu raund — qaytish imkoniyati! 💪`;
-    const text = `🙏 <b>${nm ? esc(nm) + ', avvalo' : 'Avvalo'} uzr!</b>\n\n10 kundan beri bot jim bo‘lib qoldi — go‘yo u ham sovuqda muzlab qolgandek 🥶 Bu kunlarda biz sizlar uchun yangi narsalar tayyorladik va bugun hammasini bir vaqtda ochyapmiz.\n\n🎒 <b>Ta’til boshlandi!</b> Kimdir allaqachon uyida, onasining issiq oshini yeb o‘tiribdi, kimdir hozir yo‘lda — poyezdda, avtobusda… Yo‘lingiz bexatar bo‘lsin, yaqinlaringiz bilan to‘yib dam oling. Qayerda bo‘lsangiz ham, UniVoice siz bilan 🤍\n\n❄️ <b>Qor esa yana yog‘yapti — Qor jangi 2-raund boshlandi!</b>\nHamma jamoalar yana 0 balldan. ${own}\n\nBu safar yangiliklar:\n☃️ <b>Jamoa qorbobosi</b> — har bir qoringiz jamoangiz qorbobosini o‘stiradi: sabzi burun, shapka, oxirida oltin toj 👑\n⚔️ <b>Duel</b> — boshqa fakultetdagi do‘stingizni 1ga-1 chaqiring: 24 soatda kim ko‘proq qor otsa, jamoasiga +10\n🎄 <b>UniVoice archasi</b> — do‘stlaringizdan kim sizni eng yaxshi biladi? Archangizni yarating, ular unga ismli o‘yinchoq osadi\n🏆 <b>Qish kubogi</b>${cupLine ? ` — hozircha: ${cupLine}` : ''}. Har raund g‘olibi ochko oladi, kubok qish oxirida egasini topadi.\n\n✍️ <b>Endi navbat sizda.</b> UniVoice’da yana nima bo‘lishini xohlaysiz? Nima yetishmayapti, qanday o‘yin, bo‘lim yoki yordam kerak? Pastdagi tugmani bosib <b>#kerak</b> bilan yozing — eng ko‘p ovoz olgan g‘oyani birinchi bo‘lib qilamiz. Keyingi qadamni sizlar tanlaysiz.`;
-    const kb = { inline_keyboard: base ? [[{ text: '❄️ Qor jangiga kirish', web_app: { url: `${base}?open=qorjang` } }], [{ text: '🎄 Archamni yaratish', web_app: { url: `${base}?open=archa` } }], [{ text: '✍️ Menga nima kerak — yozaman', web_app: { url: `${base}?open=kerak` } }]] : [] };
+    const text = `🙏 <b>${nm ? esc(nm) + ', avvalo' : 'Avvalo'} uzr!</b>\n\n10 kundan beri bot jim bo‘lib qoldi — go‘yo u ham sovuqda muzlab qolgandek 🥶 Bu kunlarda biz sizlar uchun yangi narsalar tayyorladik va bugun hammasini bir vaqtda ochyapmiz.\n\n🎒 <b>Ta’til boshlandi!</b> Kimdir allaqachon uyida, onasining issiq oshini yeb o‘tiribdi, kimdir hozir yo‘lda — poyezdda, avtobusda… Yo‘lingiz bexatar bo‘lsin, yaqinlaringiz bilan to‘yib dam oling. Qayerda bo‘lsangiz ham, UniVoice siz bilan 🤍\n\n❄️ <b>Qor esa yana yog‘yapti — Qor jangi 2-raund boshlandi!</b>\nHamma jamoalar yana 0 balldan. ${own}\n\nBu safar yangiliklar:\n☃️ <b>Jamoa qorbobosi</b> — har bir qoringiz jamoangiz qorbobosini o‘stiradi: sabzi burun, shapka, oxirida oltin toj 👑\n⚔️ <b>Duel</b> — boshqa fakultetdagi do‘stingizni 1ga-1 chaqiring: 24 soatda kim ko‘proq qor otsa, jamoasiga +10\n❄️ <b>Qor to‘pi xati</b> — do‘stlaringizdan kim sizni eng yaxshi biladi? Ular 7 ta savolga javob beradi va sizga ichida bitta jumla yozilgan qor to‘pi otadi\n🏆 <b>Qish kubogi</b>${cupLine ? ` — hozircha: ${cupLine}` : ''}. Har raund g‘olibi ochko oladi, kubok qish oxirida egasini topadi.\n\n✍️ <b>Endi navbat sizda.</b> UniVoice’da yana nima bo‘lishini xohlaysiz? Nima yetishmayapti, qanday o‘yin, bo‘lim yoki yordam kerak? Pastdagi tugmani bosib <b>#kerak</b> bilan yozing — eng ko‘p ovoz olgan g‘oyani birinchi bo‘lib qilamiz. Keyingi qadamni sizlar tanlaysiz.`;
+    const kb = { inline_keyboard: base ? [[{ text: '❄️ Qor jangiga kirish', web_app: { url: `${base}?open=qorjang` } }], [{ text: '☃️ Qor to‘pi xatini boshlash', web_app: { url: `${base}?open=archa` } }], [{ text: '✍️ Menga nima kerak — yozaman', web_app: { url: `${base}?open=kerak` } }]] : [] };
     const payload = { chat_id: id, parse_mode: 'HTML', text, reply_markup: kb, disable_web_page_preview: true };
     let t = await tg('sendMessage', payload).catch(() => null), via = 'new';
     if (!(t && t.ok) && moved()) { const kb2 = { inline_keyboard: kb.inline_keyboard.map((row) => row.map((b) => (b.web_app ? { text: b.text, url: `https://t.me/${BOT_USERNAME}?start=jang_0` } : b))) }; t = await tg('sendMessage', { ...payload, reply_markup: kb2 }, OLD_TOKEN).catch(() => null); via = 'old'; }
