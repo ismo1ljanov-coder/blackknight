@@ -470,6 +470,7 @@ body.winter nav::before{content:'';position:absolute;left:10px;right:10px;top:-6
 .wn{width:22px;text-align:center;color:var(--muted)}.wt{width:38%;display:flex;flex-direction:column;font-weight:600;font-size:14px}.wt i{font-style:normal;font-weight:400;font-size:11px;color:var(--muted)}
 .wb{flex:1;height:8px;border-radius:4px;background:rgba(var(--wh),.08);overflow:hidden}.wb span{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3fe3f2,#9a6bff);transition:width .5s}.wa{width:36px;text-align:right}
 .wshot{margin-left:6px;padding:6px 10px;border-radius:999px;border:1px solid rgba(63,227,242,.5);background:rgba(63,227,242,.12);color:var(--fg);font:inherit;font-size:12px;white-space:nowrap}.wshot0{width:52px}.wshot.rev{border-color:rgba(255,120,90,.8);background:rgba(255,120,90,.18)}
+.smhero{display:flex;align-items:center;gap:12px;margin:8px 0 4px;padding:10px;border-radius:18px;background:radial-gradient(120% 120% at 20% 20%,rgba(63,227,242,.14),rgba(154,107,255,.08) 60%,transparent)}.smhi{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}.smhi b{font-size:18px}.smst{font-weight:600;color:var(--cy,#3fe3f2)}.smbar{height:8px;border-radius:8px;background:rgba(255,255,255,.1);overflow:hidden}.smbar span{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#3fe3f2,#9a6bff)}.archacta.box{display:flex!important;flex-direction:row}
 .smrow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;margin-top:8px;align-items:end}.smcell{display:flex;flex-direction:column;align-items:center;font-size:12px;padding:4px 0 6px;border-radius:14px}.smcell b{font-size:13px}.smcell span{color:var(--muted);font-size:11px}.smcell.me{background:rgba(63,227,242,.1);box-shadow:inset 0 0 0 1px rgba(63,227,242,.35)}
 .smsvg{filter:drop-shadow(0 6px 10px rgba(0,0,0,.35));animation:smbob 3.2s ease-in-out infinite}.smsvg.gold{filter:drop-shadow(0 0 10px rgba(255,210,74,.6))}@keyframes smbob{50%{transform:translateY(-2px)}}
 .duel{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;text-align:center;padding:10px 0;border-bottom:1px solid var(--line)}.duel.done{opacity:.6}.dside{display:flex;flex-direction:column}.dside span{font-size:12px;color:var(--muted)}.dside i{font-style:normal;font-size:26px;font-weight:700}.dvs{display:flex;flex-direction:column;font-size:20px}.dvs span{font-size:11px;color:var(--muted)}
@@ -2287,11 +2288,11 @@ function archaSVG(orns, starName) {
   const tiers = [[150, 30, 92, 112], [150, 74, 120, 166], [150, 122, 148, 226]];
   let o = `<ellipse cx="150" cy="252" rx="110" ry="10" fill="#000" opacity=".25"/><rect x="136" y="224" width="28" height="26" rx="3" fill="url(#${p}tr)"/>`;
   tiers.forEach(([cx, top, hw, bot]) => {
-    o += `<path d="M${cx} ${top} L${cx + hw} ${bot} Q${cx} ${bot + 14} ${cx - hw} ${bot} Z" fill="url(#${p}t)"/>`;
+    o += `<path d="M${cx} ${top + 6} L${cx + hw} ${bot + 6} Q${cx} ${bot + 20} ${cx - hw} ${bot + 6} Z" fill="#06331b" opacity=".55"/><path d="M${cx} ${top} L${cx + hw} ${bot} Q${cx} ${bot + 14} ${cx - hw} ${bot} Z" fill="url(#${p}t)"/><path d="M${cx} ${top} L${cx - hw} ${bot} Q${cx - hw / 2} ${bot + 10} ${cx} ${bot + 12} Z" fill="#fff" opacity=".07"/>`;
     o += `<path d="M${cx - hw + 8} ${bot - 2} Q${cx - hw / 2} ${bot + 8} ${cx} ${bot + 6} Q${cx + hw / 2} ${bot + 8} ${cx + hw - 8} ${bot - 2}" stroke="#eaf6ff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".85"/>`;
   });
   for (let i = 0; i < 18; i++) { const y = 50 + i * 10.5, w = 20 + (y - 40) * .55, x = 150 + Math.sin(i * 2.4) * w * .85; o += `<circle class="twk" style="animation-delay:${(i % 6) * .35}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8" fill="#fff7c8"/>`; }
-  const spots = []; for (let r = 0; r < 5; r++) { const y = 92 + r * 30, w = 28 + r * 22; const n = r + 2; for (let k = 0; k < n; k++) spots.push([150 - w + (2 * w) * (k + .5) / n, y + ((k % 2) * 6)]); }
+  const spots = []; for (let r = 0; r < 5; r++) { const y = 98 + r * 28, w = 24 + r * 24; const n = r + 2; for (let k = 0; k < n; k++) spots.push([150 - w + (2 * w) * (k + .5) / n, y + ((k % 2) * 6)]); }
   orns.slice(0, spots.length).forEach((g, i) => { const [x, y] = spots[i]; o += `<line x1="${x.toFixed(1)}" y1="${(y - 12).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y - 8).toFixed(1)}" stroke="#d9c27a" stroke-width="1"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="url(#${p}o${i % ORN_C.length})"/><text x="${x.toFixed(1)}" y="${(y + 19).toFixed(1)}" text-anchor="middle" class="ornt">${esc(String(g.name || '').slice(0, 9))}</text>`; });
   o += `<circle cx="150" cy="26" r="26" fill="url(#${p}st)"/><path d="M150 8 L155.5 21 L169 21 L158 29 L162 43 L150 35 L138 43 L142 29 L131 21 L144.5 21 Z" fill="#ffd24a" stroke="#c98a00" stroke-width="1"/>`;
   return `<svg viewBox="0 0 300 268" class="archasvg" role="img" aria-label="Archa: ${orns.length} ta o‘yinchoq${starName ? ', yulduz — ' + esc(starName) : ''}">${defs}${o}</svg>`;
@@ -2313,8 +2314,10 @@ function warCupBlock(w) {
 function warSnowmen(w) {
   const b = w.board.filter((x) => x.team !== 'Boshqa yo‘nalishlar');
   const names = w.stageNames || [];
-  return `<div class="smrow">${b.map((x) => `<div class="smcell${w.me && w.me.team === x.team ? ' me' : ''}">${snowmanSVG(x.stage || 0, 52)}<b>${esc(wab(x.team))}</b><span>${x.stage || 0}/7</span></div>`).join('')}</div>
-    ${w.me ? (() => { const mine = b.find((x) => x.team === w.me.team); if (!mine) return ''; const st = mine.stage || 0; const nxt = (w.steps || [])[st]; return `<p class="small" style="margin:8px 0 0;text-align:center">Jamoangiz qorbobosi: <b>${esc(names[st] || '')}</b>${nxt ? ` · keyingi bosqich o‘rtacha <b>${nxt}</b> ball` : ' · to‘liq qurildi 👑'}</p>`; })() : ''}`;
+  const mt = w.me && b.find((x) => x.team === w.me.team);
+  const heroB = mt ? (() => { const st = mt.stage || 0, steps = w.steps || [], prev = st ? steps[st - 1] : 0, nxt = steps[st]; const pct = nxt ? Math.max(4, Math.min(100, Math.round((mt.avg - prev) / (nxt - prev) * 100))) : 100; return `<div class="smhero">${snowmanSVG(st, 118)}<div class="smhi"><span class="small">Jamoangiz qorbobosi</span><b>${esc(wab(mt.team))} · ${st}/7</b><span class="smst">${esc(names[st] || '')}</span><span class="smbar"><span style="width:${pct}%"></span></span><span class="small">${nxt ? `Keyingi bosqich: o‘rtacha <b>${nxt}</b> ball (hozir ${mt.avg.toFixed(1)})` : 'To‘liq qurildi 👑 Endi himoya qiling!'}</span></div></div>`; })() : '';
+  return heroB + `<div class="smrow">${b.map((x) => `<div class="smcell${w.me && w.me.team === x.team ? ' me' : ''}">${snowmanSVG(x.stage || 0, 52)}<b>${esc(wab(x.team))}</b><span>${x.stage || 0}/7</span></div>`).join('')}</div>
+`;
 }
 // UniVoice archasi
 S.archa = undefined; S.archaOwner = null; S.archaPick = [];
