@@ -477,6 +477,7 @@ body.winter nav::before{content:'';position:absolute;left:10px;right:10px;top:-6
 .cuprow{display:flex;align-items:center;gap:10px;padding:6px 0}.cuprow b{flex:1}.cuprow i{font-style:normal;color:var(--muted)}.cuprow.mine b{color:var(--cy,#3fe3f2)}
 .archacta{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:var(--fg);font:inherit}.archacta .aci{font-size:34px;filter:drop-shadow(0 4px 8px rgba(47,174,99,.5))}.archacta>span:last-child{display:flex;flex-direction:column}
 .archabox{text-align:center}.atitle{font-size:18px;font-weight:700}.archasvg{width:100%;max-width:330px;margin:6px auto 0;display:block;filter:drop-shadow(0 10px 18px rgba(0,0,0,.4))}.ornt{font-size:9px;fill:#fff;font-weight:600;paint-order:stroke;stroke:rgba(0,0,0,.55);stroke-width:2.5px}.twk{animation:twk 1.8s ease-in-out infinite}@keyframes twk{50%{opacity:.2}}
+.qnote{padding:10px 0;border-bottom:1px solid var(--line)}.qnote p{margin:4px 0 0;font-size:15px}.qnh{display:flex;align-items:center;gap:8px}.qnh b{flex:1}.qnh span{color:var(--muted);font-size:13px}.qdel{border:0;background:none;color:var(--muted);font-size:16px;padding:2px 6px}.qfly{animation:qfly 2.4s ease-in-out infinite}@keyframes qfly{50%{transform:translateY(-10px)}}
 .aq{margin:0 0 12px}.aq b{display:block;margin-bottom:6px}.aopts{display:flex;flex-wrap:wrap;gap:6px}.aopt{padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--glass);color:var(--fg);font:inherit;font-size:14px}.aopt.on{border-color:#3fe3f2;background:rgba(63,227,242,.18)}
 .ares{font-size:14px;padding:4px 0;text-align:left}.ares span{margin-right:6px}
 .wleft{font-size:14px;margin:0}.tseg{display:flex;gap:6px;padding:4px;margin:0 0 12px;border-radius:16px;background:var(--glass);border:1px solid var(--line)}.tseg button{flex:1;padding:10px 6px;border-radius:12px;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600}.tseg button.on{background:linear-gradient(135deg,#3fe3f2,#9a6bff);color:#0b0b14}
@@ -2278,24 +2279,16 @@ function snowmanSVG(stage, size) {
   return `<svg viewBox="0 -8 ${W} 150" width="${size}" height="${Math.round(size * 1.5)}" aria-hidden="true" class="smsvg${stage >= 7 ? ' gold' : ''}">${snowDefs(p)}${o}</svg>`;
 }
 const ORN_C = [['#ffd36b', '#c07a12'], ['#ff7aa8', '#b0255a'], ['#6fd3ff', '#1d6fb0'], ['#b49bff', '#5b3fc4'], ['#ff8a6b', '#c0391e'], ['#7ff0b8', '#1f8f5e']];
-function archaSVG(orns, starName) {
-  const p = 'ar' + (++_svgN);
-  let defs = `<defs><linearGradient id="${p}t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2fae63"/><stop offset=".6" stop-color="#16733f"/><stop offset="1" stop-color="#0b4a28"/></linearGradient>
-    <radialGradient id="${p}st" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff6c2"/><stop offset=".5" stop-color="#ffd24a"/><stop offset="1" stop-color="#ffb000" stop-opacity="0"/></radialGradient>
-    <linearGradient id="${p}tr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a3414"/><stop offset=".5" stop-color="#9a6332"/><stop offset="1" stop-color="#4a2a10"/></linearGradient>`;
-  ORN_C.forEach((c, i) => { defs += `<radialGradient id="${p}o${i}" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></radialGradient>`; });
-  defs += '</defs>';
-  const tiers = [[150, 30, 92, 112], [150, 74, 120, 166], [150, 122, 148, 226]];
-  let o = `<ellipse cx="150" cy="252" rx="110" ry="10" fill="#000" opacity=".25"/><rect x="136" y="224" width="28" height="26" rx="3" fill="url(#${p}tr)"/>`;
-  tiers.forEach(([cx, top, hw, bot]) => {
-    o += `<path d="M${cx} ${top + 6} L${cx + hw} ${bot + 6} Q${cx} ${bot + 20} ${cx - hw} ${bot + 6} Z" fill="#06331b" opacity=".55"/><path d="M${cx} ${top} L${cx + hw} ${bot} Q${cx} ${bot + 14} ${cx - hw} ${bot} Z" fill="url(#${p}t)"/><path d="M${cx} ${top} L${cx - hw} ${bot} Q${cx - hw / 2} ${bot + 10} ${cx} ${bot + 12} Z" fill="#fff" opacity=".07"/>`;
-    o += `<path d="M${cx - hw + 8} ${bot - 2} Q${cx - hw / 2} ${bot + 8} ${cx} ${bot + 6} Q${cx + hw / 2} ${bot + 8} ${cx + hw - 8} ${bot - 2}" stroke="#eaf6ff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".85"/>`;
-  });
-  for (let i = 0; i < 18; i++) { const y = 50 + i * 10.5, w = 20 + (y - 40) * .55, x = 150 + Math.sin(i * 2.4) * w * .85; o += `<circle class="twk" style="animation-delay:${(i % 6) * .35}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8" fill="#fff7c8"/>`; }
-  const spots = []; for (let r = 0; r < 5; r++) { const y = 98 + r * 28, w = 24 + r * 24; const n = r + 2; for (let k = 0; k < n; k++) spots.push([150 - w + (2 * w) * (k + .5) / n, y + ((k % 2) * 6)]); }
-  orns.slice(0, spots.length).forEach((g, i) => { const [x, y] = spots[i]; o += `<line x1="${x.toFixed(1)}" y1="${(y - 12).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y - 8).toFixed(1)}" stroke="#d9c27a" stroke-width="1"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="url(#${p}o${i % ORN_C.length})"/><text x="${x.toFixed(1)}" y="${(y + 19).toFixed(1)}" text-anchor="middle" class="ornt">${esc(String(g.name || '').slice(0, 9))}</text>`; });
-  o += `<circle cx="150" cy="26" r="26" fill="url(#${p}st)"/><path d="M150 8 L155.5 21 L169 21 L158 29 L162 43 L150 35 L138 43 L142 29 L131 21 L144.5 21 Z" fill="#ffd24a" stroke="#c98a00" stroke-width="1"/>`;
-  return `<svg viewBox="0 0 300 268" class="archasvg" role="img" aria-label="Archa: ${orns.length} ta o‘yinchoq${starName ? ', yulduz — ' + esc(starName) : ''}">${defs}${o}</svg>`;
+function archaSVG(orns) {
+  const p = 'qp' + (++_svgN), n = Math.min(orns.length, 28);
+  let defs = `<defs><radialGradient id="${p}b" cx="36%" cy="30%" r="72%"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#e2edfb"/><stop offset="1" stop-color="#8aa6d4"/></radialGradient><radialGradient id="${p}sh" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><linearGradient id="${p}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eaf4ff"/><stop offset="1" stop-color="#9fb8e0"/></linearGradient></defs>`;
+  let o = `<ellipse cx="150" cy="222" rx="140" ry="16" fill="url(#${p}sh)"/><path d="M8 222 Q150 170 292 222 Z" fill="url(#${p}g)"/>`;
+  const pos = []; let row = 0, left = n;
+  while (left > 0) { const cnt = Math.max(1, 7 - row); const k = Math.min(cnt, left); for (let i = 0; i < k; i++) pos.push([150 + (i - (k - 1) / 2) * 34 + (row % 2 ? 6 : 0), 196 - row * 27]); left -= k; row++; }
+  pos.forEach(([x, y], i) => { const r = 17 - (i % 3); o += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="url(#${p}b)"/><text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" class="ornt">${esc(String(orns[i].name || '').slice(0, 6))}</text>`; });
+  if (!n) o += `<circle class="qfly" cx="150" cy="120" r="18" fill="url(#${p}b)"/>`;
+  const top = Math.max(0, Math.min(150, ...pos.map((q) => q[1])) - 45);
+  return `<svg viewBox="0 ${top} 300 ${244 - top}" class="archasvg" role="img" aria-label="Qor uyumi: ${orns.length} ta qor to‘pi">${defs}${o}</svg>`;
 }
 function warDuelsBlock(w) {
   const me = w.me; if (!me) return '';
@@ -2320,41 +2313,47 @@ function warSnowmen(w) {
 `;
 }
 // UniVoice archasi
-S.archa = undefined; S.archaOwner = null; S.archaPick = [];
+S.archa = undefined; S.archaOwner = null; S.archaPick = []; S.archaNote = '';
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'qnote') S.archaNote = e.target.value; });
 async function loadArcha() { try { S.archa = await api(`/api/archa?owner=${encodeURIComponent(S.archaOwner || uid)}${TG_ID ? '&uid=' + encodeURIComponent(uid) : ''}`); } catch (e) { S.archa = null; } }
-function archaQuiz(a, title, act, btn) {
+function archaQuiz(a, title, act, btn, extra) {
   return `<div class="glass box"><div class="label">${title}</div>${a.questions.map((q, i) => `<div class="aq"><b>${i + 1}. ${esc(q[0])}</b><div class="aopts">${q[1].map((o, j) => `<button class="aopt${S.archaPick[i] === j ? ' on' : ''}" data-archaa="${i}:${j}">${esc(o)}</button>`).join('')}</div></div>`).join('')}
-    <button class="primary" data-act="${act}" style="width:100%;margin-top:6px">${btn}</button></div>`;
+    ${extra || ''}<button class="primary" data-act="${act}" style="width:100%;margin-top:10px">${btn}</button></div>`;
 }
 function viewArcha() {
-  const a = S.archa;
-  if (a === undefined) return head('Archa') + '<div class="skeleton" style="height:360px"></div>';
-  if (!a) return head('Archa') + '<div class="glass box"><p class="small">Archani yuklab bo‘lmadi. Qayta urinib ko‘ring.</p></div>';
-  const orns = a.guesses || []; const star = orns[0] && orns[0].score >= 5 ? orns[0].name : '';
-  const tree = `<div class="glass box archabox"><div class="atitle">${a.isMe ? 'Mening archam' : esc(a.name) + 'ning archasi'}</div><div class="small" style="text-align:center">${orns.length ? `${orns.length} do‘st o‘yinchoq osdi` : 'Hali o‘yinchoq yo‘q — birinchisi kim bo‘ladi?'}</div>${archaSVG(orns, star)}${star ? `<div class="small" style="text-align:center">⭐ Yulduz: <b>${esc(star)}</b> · ${orns[0].score}/7</div>` : ''}</div>`;
+  const a = S.archa, H = head('Qor to‘pi xati');
+  if (a === undefined) return H + '<div class="skeleton" style="height:360px"></div>';
+  if (!a) return H + '<div class="glass box"><p class="small">Yuklab bo‘lmadi. Qayta urinib ko‘ring.</p></div>';
+  const orns = a.guesses || [];
+  const pileBox = `<div class="glass box archabox"><div class="atitle">${a.isMe ? 'Mening qor uyumim' : esc(a.name) + 'ning qor uyumi'}</div><div class="small" style="text-align:center">${orns.length ? `${orns.length} ta qor to‘pi otildi` : 'Hali hech kim qor to‘pi otmadi'}</div>${archaSVG(orns)}</div>`;
   const board = orns.length ? `<div class="glass box"><div class="label">Kim eng yaxshi biladi?</div>${orns.slice(0, 10).map((g, i) => `<div class="cuprow${g.me ? ' mine' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'}</span><b>${esc(g.name)}</b><i>${g.score}/7</i></div>`).join('')}</div>` : '';
-  if (a.isMe && !a.exists) return head('Archa') + `<div class="glass box archabox"><div class="atitle">🎄 UniVoice archasi</div><p class="small" style="text-align:center;margin:4px 0 0">Do‘stlaringdan kim seni eng yaxshi biladi? 7 ta savolga o‘zing haqingda javob ber, havolani tarqat — har bir do‘sting archangga ismli o‘yinchoq osadi.</p>${archaSVG([], '')}</div>` + archaQuiz(a, 'O‘zing haqingda', 'archasave', '🎄 Archamni yaratish');
-  if (a.isMe) return head('Archa') + tree + `<div class="glass box"><button class="primary" data-act="archashare" style="width:100%">📣 Do‘stlarga yuborish</button><p class="small" style="margin:8px 0 0">Har bir do‘sting havola orqali kelsa — jamoang (${esc(wab(a.team || ''))}) uchun qor jangida <b>+3</b>, yangi a’zo bo‘lsa <b>+5</b> ball.</p></div>` + board;
-  if (!a.exists) return head('Archa') + `<div class="glass box archabox"><div class="atitle">${esc(a.name)} hali archasini yaratmagan</div>${archaSVG([], '')}<button class="primary" data-act="archamine" style="width:100%">🎄 O‘z archamni yaratish</button></div>`;
-  if (!a.myGuess) return head('Archa') + `<div class="glass box archabox"><div class="atitle">${esc(a.name)} seni sinayapti 😏</div><p class="small" style="text-align:center;margin:4px 0 0">${esc(a.name)} haqida 7 ta savol. Qanchalik yaxshi bilasan? Javobingdan keyin archaga sening ismingli o‘yinchoq osiladi.</p></div>` + archaQuiz(a, esc(a.name) + ' haqida', 'archaguess', '🎁 Javob berish');
+  if (a.isMe && !a.exists) return H + `<div class="glass box archabox"><div class="atitle">❄️ Qor to‘pi xati</div><p class="small" style="text-align:center;margin:4px 0 0">Do‘stlaringdan kim seni eng yaxshi biladi? O‘zing haqingda 7 ta savolga javob ber, havolani tarqat. Har bir do‘sting topishga urinadi va senga qor to‘pi otadi — ichida sen haqingda bitta jumla bo‘ladi. Uni faqat sen o‘qiysan.</p>${archaSVG([])}</div>` + archaQuiz(a, 'O‘zing haqingda', 'archasave', '❄️ Boshlash');
+  if (a.isMe) {
+    const notes = orns.filter((g) => g.note).map((g) => `<div class="qnote"><div class="qnh"><b>${esc(g.name)}</b><span>${g.score}/7</span><button class="qdel" data-archahide="${esc(g.gid)}" aria-label="Yashirish">✕</button></div><p>«${esc(g.note)}»</p></div>`).join('');
+    return H + pileBox + `<div class="glass box"><button class="primary" data-act="archashare" style="width:100%">📣 Do‘stlarga yuborish</button><p class="small" style="margin:8px 0 0">Do‘sting havola orqali kelsa — jamoang (${esc(wab(a.team || ''))}) uchun qor jangida <b>+3</b>, yangi a’zo bo‘lsa <b>+5</b> ball.</p></div>`
+      + (notes ? `<div class="glass box"><div class="label">Qor to‘plari ichida 🔒 faqat sizga</div>${notes}</div>` : '') + board;
+  }
+  if (!a.exists) return H + `<div class="glass box archabox"><div class="atitle">${esc(a.name)} hali boshlamagan</div>${archaSVG([])}<button class="primary" data-act="archamine" style="width:100%">❄️ O‘zim boshlayman</button></div>`;
+  if (!a.myGuess) return H + `<div class="glass box archabox"><div class="atitle">${esc(a.name)} seni sinayapti 😏</div><p class="small" style="text-align:center;margin:4px 0 0">${esc(a.name)} haqida 7 ta savol. Oxirida unga qor to‘pi otasan — ichiga u haqida bitta jumla yoz. Buni faqat uning o‘zi o‘qiydi.</p></div>`
+    + archaQuiz(a, esc(a.name) + ' haqida', 'archaguess', '❄️ Qor to‘pini otish', `<label class="field">Qor to‘pi ichiga — ${esc(a.name)} haqida bitta jumla<textarea id="qnote" rows="2" maxlength="120" placeholder="Masalan: sen doim hammani kuldirasan 😄">${esc(S.archaNote || '')}</textarea></label>`);
   const right = a.correct || [];
-  const res = `<div class="glass box"><div class="atitle">Sen ${esc(a.name)}ni <b>${a.myGuess.score}/7</b> bilding${a.myGuess.score === 7 ? ' ⭐' : ''}</div>${a.questions.map((q, i) => `<div class="ares ${a.myGuess.answers[i] === right[i] ? 'ok' : 'no'}"><span>${a.myGuess.answers[i] === right[i] ? '✅' : '❌'}</span>${esc(q[0])} — <b>${esc(q[1][right[i]] || '')}</b></div>`).join('')}<button class="primary" data-act="archamine" style="width:100%;margin-top:10px">🎄 O‘z archamni yaratish</button></div>`;
-  return head('Archa') + res + tree + board;
+  const res = `<div class="glass box"><div class="atitle">Sen ${esc(a.name)}ni <b>${a.myGuess.score}/7</b> bilding${a.myGuess.score === 7 ? ' ⭐' : ''}</div>${a.questions.map((q, i) => `<div class="ares ${a.myGuess.answers[i] === right[i] ? 'ok' : 'no'}"><span>${a.myGuess.answers[i] === right[i] ? '✅' : '❌'}</span>${esc(q[0])} — <b>${esc(q[1][right[i]] || '')}</b></div>`).join('')}<button class="primary" data-act="archamine" style="width:100%;margin-top:10px">❄️ Men ham boshlayman</button></div>`;
+  return H + res + pileBox + board;
 }
 async function archaSave(guess) {
   const a = S.archa; if (!a) return;
   if (S.archaPick.length !== a.questions.length || S.archaPick.some((x) => x === undefined)) return toast('Hamma 7 ta savolga javob bering');
   if (!needProfile(null)) return;
   try {
-    if (guess) { const r = await api('/api/archa/guess', { method: 'POST', body: { uid, owner: a.owner, answers: S.archaPick } }); toast(`🎁 O‘yinchoq osildi! ${r.score}/7`); }
-    else { await api('/api/archa/create', { method: 'POST', body: { uid, answers: S.archaPick } }); toast('🎄 Archangiz tayyor! Endi do‘stlarga yuboring'); }
-    S.archaPick = []; await loadArcha(); render(); window.scrollTo(0, 0);
+    if (guess) { const note = (($('#qnote') || {}).value || '').trim(); if (note.length < 3) return toast('Qor to‘pi ichiga bitta jumla yozing'); const r = await api('/api/archa/guess', { method: 'POST', body: { uid, owner: a.owner, answers: S.archaPick, note } }); toast(`❄️ Qor to‘pi tegdi! ${r.score}/7`); }
+    else { await api('/api/archa/create', { method: 'POST', body: { uid, answers: S.archaPick } }); toast('❄️ Tayyor! Endi do‘stlaringizga yuboring'); }
+    S.archaPick = []; S.archaNote = ''; await loadArcha(); render(); window.scrollTo(0, 0);
   } catch (e) { toast(e.message); }
 }
 function archaShare() {
   const tgId = String(uid).replace(/^tg/, '');
   const link = `https://t.me/${BOT_NAME}?start=archa_${tgId}`;
-  const text = '🎄 Meni qanchalik yaxshi bilasan? Archamga o‘yinchoq os — 7 ta savol, 30 soniya 👉';
+  const text = '❄️ Meni qanchalik yaxshi bilasan? 7 ta savol, keyin menga qor to‘pi ot — ichiga men haqimda bitta jumla yoz 👉';
   const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
   if (TG && TG.openTelegramLink) TG.openTelegramLink(url); else copyText(text + '\n' + link).then((ok) => toast(ok ? 'Nusxalandi — do‘stlaringizga yuboring' : 'Nusxalab bo‘lmadi'));
 }
@@ -2478,7 +2477,7 @@ function viewQorjang() {
     : `<div class="wme"><div><b>Jamoangiz: ${esc(wab(me.team))}</b><span class="small">${w.board[0].points ? me.place + '-o‘rin · ' : ''}siz ${me.points} ball keltirdingiz</span></div></div>
       ${w.active ? `<p class="wleft">❄️ Bugun yana <b>${me.left}</b> ta qor — raqib jamoa yonidagi <b>«Ot»</b> tugmasini bosing.${(me.revenge || []).length ? ` <b>🔥 ${me.revenge.map((t) => esc(wab(t))).join(', ')}</b> sizga qor otdi — qasos qori ikki baravar!` : ''}</p>
       <button class="btn" data-act="warinvite" style="width:100%;margin-top:8px">📣 Do‘stlarni yordamga chaqirish</button>` : '<p class="small">Raund yakunlandi 🏁 Qor yana yog‘sa — yangi raund!</p>'}`;
-  const archa = TG_ID ? `<button class="glass box archacta" data-act="archamine"><span class="aci">🎄</span><span><b>${me && me.archa ? 'Archam' : 'Archangni yarat'}</b><span class="small">Do‘stlaring seni qanchalik biladi? Har biri jamoangga +3/+5</span></span></button>` : '';
+  const archa = TG_ID ? `<button class="glass box archacta" data-act="archamine"><span class="aci">☃️</span><span><b>${me && me.archa ? 'Qor uyumim' : 'Qor to‘pi xati'}</b><span class="small">Do‘stlaring seni qanchalik biladi? Har biri jamoangga +3/+5</span></span></button>` : '';
   return head('Qor jangi') + `<div class="glass box smbox"><div class="schhead"><div class="label" style="margin:0">❄️ ${w.round || 1}-raund · qorbobolar</div><span class="small">⛄ ${warLeft(w.end)}</span></div>${warSnowmen(w)}</div>
     <div class="glass box">${rows}<p class="small" style="margin:8px 0 0">G‘olib — har a’zoga eng ko‘p ball to‘plagan fakultet (jamoa ballari ÷ a’zolar soni).</p></div>
     <div class="glass box">${mine}</div>${warDuelsBlock(w)}${archa}${warCupBlock(w)}
@@ -2569,7 +2568,7 @@ function setSnow() {
 function viewKoproq() {
   const light = document.documentElement.getAttribute('data-theme') === 'light';
   const rows = [
-    ...(WAR_OFF ? [] : [['qorjang', '❄️', 'Qor jangi', '2-raund · qorbobo, duel, Qish kubogi'], ['archa', '🎄', 'UniVoice archasi', 'Do‘stlaring seni qanchalik yaxshi biladi?']]),
+    ...(WAR_OFF ? [] : [['qorjang', '❄️', 'Qor jangi', '2-raund · qorbobo, duel, Qish kubogi'], ['archa', '☃️', 'Qor to‘pi xati', 'Do‘stlaring seni qanchalik yaxshi biladi?']]),
     ['kalendar', '📅', 'Kalendar', 'Bayramlar, dam olish kunlari, sessiya'],
     ['karyera', '💼', 'Karyera', 'MUU Career vakansiyalari · mos ish haqida xabar'],
     ['klublar', '🏛', 'Klublar', 'Shaxmat, kitobxonlar va boshqa klublar · +5 ball'],
@@ -3194,6 +3193,7 @@ document.addEventListener('click', async (e) => {
   if (d.act === 'warinvite') return warInvite();
   if (d.act === 'warduel') return warDuel();
   if (d.archaa) { const [i, j] = d.archaa.split(':').map(Number); S.archaPick[i] = j; render(); return; }
+  if (d.archahide) { try { await api('/api/archa/hide', { method: 'POST', body: { uid, guest: d.archahide } }); toast('Yashirildi'); await loadArcha(); render(); } catch (err) { toast(err.message); } return; }
   if (d.act === 'archasave') return archaSave(false);
   if (d.act === 'archaguess') return archaSave(true);
   if (d.act === 'archashare') return archaShare();
