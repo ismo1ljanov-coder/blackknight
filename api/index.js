@@ -2309,7 +2309,8 @@ async function route(req) {
       me.archa = (await q('SELECT 1 x FROM archa WHERE owner=$1', [uid])).rowCount > 0;
     }
     board.forEach((b) => { b.stage = snowStage(b.avg); });
-    return json({ end, active: !!end && Date.now() < end.getTime(), board, me, feed, round: rn, cup: await warCup(), steps: SNOW_STEPS, stageNames: SNOW_NAMES });
+    const fin = await warFinish();
+    return json({ winner: fin && fin.round === rn ? fin.team : null, end, active: !!end && Date.now() < end.getTime(), board, me, feed, round: rn, cup: await warCup(), steps: SNOW_STEPS, stageNames: SNOW_NAMES });
   }
   if (p === '/api/archa' && m === 'GET') {
     const owner = String(url.searchParams.get('owner') || uid || '');
@@ -2368,7 +2369,8 @@ async function route(req) {
       (SELECT count(*) FROM snow_war WHERE kind='throw' AND team=$2 AND target=$1 AND points = 2 AND created_at > now() - interval '3 hours')::int back`, [target, team])).rows[0];
     const revenge = rv.got > rv.back;
     await q("INSERT INTO snow_war (user_id, team, kind, points, target) VALUES ($1,$2,'throw',$4,$3) RETURNING 1 x", [body.uid, team, target, revenge ? 2 : 1]);
-    return json({ ok: true, team, target, revenge, points: revenge ? 2 : 1, left: WAR_DAILY - used - 1 });
+    const fin = await warFinishCheck().catch((e) => { console.error('finish', e); return null; });
+    return json({ ok: true, team, target, revenge, finished: fin ? fin.team : null, points: revenge ? 2 : 1, left: WAR_DAILY - used - 1 });
   }
   // ---- dars jadvali: one timetable per (university, group), typed in by students, shared by the whole group
   if (p === '/api/schedule' && m === 'GET') {
@@ -3117,20 +3119,42 @@ async function duelSettleJob() {
   }
   return { settled: due.length };
 }
+// Round-2 rule (Dec 24 2026): the first team whose snowman is complete (7/7) wins and the round ends at once.
+// The insert is the lock (one winner per round); cup points and the end time are safe to repeat if a run is cut off.
+async function warFinish() { try { return JSON.parse(((await q("SELECT value FROM settings WHERE key='war_finish'")).rows[0] || {}).value || 'null'); } catch (e) { return null; } }
+async function warFinishCheck() {
+  if (!(await warActive())) return null;
+  const rn = await warRound(); let fin = await warFinish();
+  if (!fin || fin.round !== rn) {
+    const board = (await warBoard()).filter((b) => b.team !== WAR_OTHER && b.members > 0), win = board[0];
+    if (!win || snowStage(win.avg) < SNOW_STEPS.length) return null;
+    const pts = {}; board.slice(0, 3).forEach((b, i) => { if (b.points > 0) pts[b.team] = 3 - i; });
+    await q(`INSERT INTO settings (key, value) VALUES ('war_finish',$1) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value
+      WHERE (settings.value::json->>'round')::int <> $2::int RETURNING 1 x`, [JSON.stringify({ round: rn, team: win.team, avg: win.avg, pts, at: new Date().toISOString() }), rn]);
+    fin = await warFinish(); if (!fin || fin.round !== rn) return null;
+  }
+  const rounds = [...(await warCup()).rounds.filter((r) => r.n !== rn), { n: rn, winner: fin.team, pts: fin.pts }];
+  await q("INSERT INTO settings (key, value) VALUES ('war_cup',$1) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value RETURNING 1 x", [JSON.stringify({ rounds })]);
+  await q("UPDATE settings SET value=$1 WHERE key='snowwar_end' RETURNING 1 x", [fin.at]);
+  warEndCache = null;
+  return fin;
+}
 // Snowman milestones (Bosh, Shapka va sharf, Oltin toj) are told to the team once per round.
 async function snowStageJob(budgetMs = 20000) {
-  if (!(await warActive())) return { skip: 'inactive' };
-  const rn = await warRound(), started = Date.now(); let st = {};
+  await warFinishCheck();
+  const on = await warActive(), fin = await warFinish();
+  const rn = await warRound(); if (!on && !(fin && fin.round === rn)) return { skip: 'inactive' };
+  const started = Date.now(); let st = {};
   try { st = JSON.parse(((await q("SELECT value FROM settings WHERE key='war_stage'")).rows[0] || {}).value || '{}'); } catch (e) {}
   if (st.round !== rn) st = { round: rn, teams: {} };
   const banned = await warBanned(); let sent = 0;
-  for (const b of (await warBoard()).filter((x) => x.team !== WAR_OTHER)) {
-    const now = snowStage(b.avg), was = st.teams[b.team] || 0;
+  for (const b of (await warBoard()).filter((x) => (on ? x.team !== WAR_OTHER : x.team === fin.team))) {
+    const now = on ? snowStage(b.avg) : 7, was = st.teams[b.team] || 0;
     const ms = [3, 5, 7].filter((m) => m > was && m <= now).pop();
     if (!ms) { if (now > was) st.teams[b.team] = now; continue; }
     const kind = `snowman_${rn}_${b.team}_${ms}`;
     const rows = (await q("SELECT id FROM users WHERE major=$1 AND id LIKE 'tg%' AND NOT (id = ANY($2)) AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=users.id AND r.kind=$3) AND EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=users.id AND r.ok)", [b.team, banned, kind])).rows;
-    const text = ms === 7 ? `👑 <b>${esc(WAR_ABBR[b.team] || b.team)} qorbobosi oltin tojni kiydi!</b>\n\nJamoangiz qorbobosi to‘liq qurildi — o‘rtacha ${b.avg.toFixed(1)} ball. Endi uni himoya qiling! ❄️`
+    const text = ms === 7 ? `👑 <b>${esc(WAR_ABBR[b.team] || b.team)} qorbobosi oltin tojni kiydi — siz yutdingiz!</b>\n\nJamoangiz qorbobosini hammadan birinchi bo‘lib to‘liq yig‘di va ${rn}-raund g‘olibi bo‘ldi. Tabriklaymiz! 🎉`
       : `☃️ <b>${esc(WAR_ABBR[b.team] || b.team)} qorbobosiga ${ms === 3 ? 'bosh' : 'shapka va sharf'} qo‘shildi!</b>\n\nJamoangizning o‘rtachasi ${b.avg.toFixed(1)}. Keyingi bosqich: o‘rtacha <b>${SNOW_STEPS[ms]}</b> ball. Har bir qoringiz qorboboni o‘stiradi ❄️`;
     let done = true;
     for (const r of rows) {
@@ -3783,6 +3807,38 @@ async function war2Job(to, budgetMs = 0) {
   await q('INSERT INTO selftest (result) VALUES ($1) RETURNING 1 x', [JSON.stringify({ campaign: res })]).catch(() => {});
   return json(res);
 }
+// Round 2 rule change (Dec 24 2026): the snow has melted, so the first complete snowman wins. Tag war2rule.
+async function war2RuleJob(to, budgetMs = 0) {
+  const tag = 'war2rule', ab = (t) => WAR_ABBR[t] || t;
+  const res = { kind: tag, preview: !!to, targets: 0, sent: 0, failed: 0, stopped: null }, started = Date.now();
+  if (!(await warActive())) { res.skip = 'round over'; return json(res); }
+  const rows = to ? (await q('SELECT id user_id, name, major FROM users WHERE id=$1', [to])).rows
+    : (await q(`SELECT a.user_id, u.name, u.major FROM (SELECT user_id FROM bot_starts UNION SELECT id FROM users WHERE id LIKE 'tg%') a
+        LEFT JOIN users u ON u.id=a.user_id
+        WHERE a.user_id LIKE 'tg%' AND a.user_id NOT LIKE 'tg99000000%'
+          AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=a.user_id AND r.kind=$1)
+          AND NOT EXISTS (SELECT 1 FROM reminders r WHERE r.user_id=a.user_id AND r.kind='war2' AND NOT r.ok)
+        ORDER BY u.last_seen DESC NULLS LAST`, [tag])).rows;
+  res.targets = rows.length;
+  const board = (await warBoard()).filter((b) => b.team !== WAR_OTHER);
+  const table = board.map((b, i) => `${['🥇', '🥈', '🥉'][i] || '▫️'} ${ab(b.team)} — ${snowStage(b.avg)}/7`).join('\n');
+  const app = warAppUrl();
+  for (const r of rows) {
+    if (budgetMs && Date.now() - started > budgetMs) { res.stopped = 'time'; break; }
+    const nm = r.name ? callName(r.name) : '', team = warTeam(r.major);
+    const own = team && team !== WAR_OTHER ? `\n\nSizning jamoangiz — <b>${ab(team)}</b>. Bugungi 10 ta qoringizni otib qo‘ying 😉` : '';
+    const text = `👋 <b>Assalomu alaykum${nm ? ', ' + esc(nm) : ''}!</b>\n\nCharchamayapsizmi? Damlar qanday o‘tyapti? 😊 Kimdir oilasi bilan choy ichib o‘tirgandir, kimdir tushgacha uxlayotgandir. Ta’til axir, maza qilib dam oling 🤍\n\nEndi bitta yangilik. Qor jangini boshlaganda «qor eriguncha o‘ynaymiz» degandik. Qor esa bizni kutib o‘tirmadi, erib ketdi 😅 Lekin qorbobolarimiz hali turibdi!\n\nShuning uchun <b>2-raund sharti o‘zgardi:</b>\n☃️ <b>Qorbobosini kim birinchi to‘liq yig‘sa, o‘sha jamoa g‘olib!</b> Shu zahoti raund tugaydi.\n\nTo‘liq qorbobo — 7/7, boshida oltin toj 👑 Buning uchun jamoa har a’zosiga o‘rtacha 20 ball yig‘ishi kerak. Hozirgacha yig‘gan ballaringiz saqlanadi.\n\n<b>Hozirgi holat:</b>\n${table}${own}\n\nQani, kimning qorbobosi birinchi toj kiyadi? ❄️`;
+    const mk = (b) => ({ chat_id: r.user_id.slice(2), parse_mode: 'HTML', text, disable_web_page_preview: true, reply_markup: { inline_keyboard: [[b]] } });
+    const lnk = { text: '☃️ Qorboboni yig‘ish', url: `https://t.me/${BOT_USERNAME}?start=jang_0` };
+    let t = await tg('sendMessage', mk(app ? { text: lnk.text, web_app: { url: app } } : lnk)).catch(() => null);
+    if (!(t && t.ok) && moved()) t = await tg('sendMessage', mk(lnk), OLD_TOKEN).catch(() => null);
+    const ok = !!(t && t.ok); res[ok ? 'sent' : 'failed']++;
+    if (!to) await q('INSERT INTO reminders (user_id, kind, ok) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING 1 x', [r.user_id, tag, ok]);
+    await new Promise((z) => setTimeout(z, 50));
+  }
+  await q('INSERT INTO selftest (result) VALUES ($1) RETURNING 1 x', [JSON.stringify({ campaign: res })]).catch(() => {});
+  return json(res);
+}
 // Two targeted nudges (Nov 2026). kind=knight: profile filled but no badge yet. kind=profile: profile not filled.
 // ?to=tg<id> sends a preview to that one person only and logs nothing. Team members are never targeted.
 async function campaignJob(kind, to, budgetMs = 0) {
@@ -3793,6 +3849,7 @@ async function campaignJob(kind, to, budgetMs = 0) {
   if (kind === 'warlast') return warLastJob(to, budgetMs);
   if (kind === 'warwin') return warWinJob(to, budgetMs);
   if (kind === 'war2') return war2Job(to, budgetMs);
+  if (kind === 'war2rule') return war2RuleJob(to, budgetMs);
   const tag = { knight: 'cmp_knight1', profile: 'cmp_profile1', vacsorry: 'cmp_vacsorry1' }[kind];
   if (!tag) return bad('kind: knight | profile | vacsorry');
   if (kind === 'vacsorry') return vacSorryJob(tag, to, budgetMs);
