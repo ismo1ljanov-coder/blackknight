@@ -562,7 +562,7 @@ body.gate-on nav{display:none}
 <script>
 // Build stamp: bump on every frontend change. Telegram's webview caches the page; if the server has a newer
 // stamp, the app reloads itself once with ?v=<stamp> so everyone gets the new version.
-const BUILD = '2026-12-19.2';
+const BUILD = '2026-12-24.1';
 (() => {
   try {
     if (sessionStorage.getItem('bk_upd') === BUILD) return;
@@ -2245,7 +2245,7 @@ async function oppSub(cat) {
 // ---------- Faculty snow war
 S.war = undefined;
 async function loadWar() { try { S.war = await api(`/api/snowwar${TG_ID ? '?uid=' + encodeURIComponent(uid) : ''}`); } catch (e) { if (S.war === undefined) S.war = null; } }
-function warLeft(end) { const ms = new Date(end) - Date.now(); if (ms > 3 * 86400000) return 'qor erigunicha'; if (ms <= 0) return 'yakunlandi'; const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000); return `${h} soat ${m} daqiqa qoldi`; }
+function warLeft(end) { const ms = new Date(end) - Date.now(); if (ms > 3 * 86400000) return 'birinchi 7/7 yutadi'; if (ms <= 0) return 'yakunlandi'; const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000); return `${h} soat ${m} daqiqa qoldi`; }
 function _warLeftOld(end) { const ms = new Date(end) - Date.now(); if (ms <= 0) return 'yakunlandi'; const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000); return h >= 24 ? `${Math.floor(h / 24)} kun ${h % 24} soat` : `${h} soat ${m} daqiqa`; }
 // O'yinlar (Qor jangi, Chess Crown) yashirilgan — qaytarish uchun false qiling
 var GAMES_OFF = true;
@@ -2308,7 +2308,7 @@ function warSnowmen(w) {
   const b = w.board.filter((x) => x.team !== 'Boshqa yo‘nalishlar');
   const names = w.stageNames || [];
   const mt = w.me && b.find((x) => x.team === w.me.team);
-  const heroB = mt ? (() => { const st = mt.stage || 0, steps = w.steps || [], prev = st ? steps[st - 1] : 0, nxt = steps[st]; const pct = nxt ? Math.max(4, Math.min(100, Math.round((mt.avg - prev) / (nxt - prev) * 100))) : 100; return `<div class="smhero">${snowmanSVG(st, 118)}<div class="smhi"><span class="small">Jamoangiz qorbobosi</span><b>${esc(wab(mt.team))} · ${st}/7</b><span class="smst">${esc(names[st] || '')}</span><span class="smbar"><span style="width:${pct}%"></span></span><span class="small">${nxt ? `Keyingi bosqich: o‘rtacha <b>${nxt}</b> ball (hozir ${mt.avg.toFixed(1)})` : 'To‘liq qurildi 👑 Endi himoya qiling!'}</span></div></div>`; })() : '';
+  const heroB = mt ? (() => { const st = mt.stage || 0, steps = w.steps || [], prev = st ? steps[st - 1] : 0, nxt = steps[st]; const pct = nxt ? Math.max(4, Math.min(100, Math.round((mt.avg - prev) / (nxt - prev) * 100))) : 100; return `<div class="smhero">${snowmanSVG(st, 118)}<div class="smhi"><span class="small">Jamoangiz qorbobosi</span><b>${esc(wab(mt.team))} · ${st}/7</b><span class="smst">${esc(names[st] || '')}</span><span class="smbar"><span style="width:${pct}%"></span></span><span class="small">${nxt ? `Keyingi bosqich: o‘rtacha <b>${nxt}</b> ball (hozir ${mt.avg.toFixed(1)})` : 'To‘liq qurildi 👑'}</span></div></div>`; })() : '';
   return heroB + `<div class="smrow">${b.map((x) => `<div class="smcell${w.me && w.me.team === x.team ? ' me' : ''}">${snowmanSVG(x.stage || 0, 52)}<b>${esc(wab(x.team))}</b><span>${x.stage || 0}/7</span></div>`).join('')}</div>
 `;
 }
@@ -2478,8 +2478,8 @@ function viewQorjang() {
       ${w.active ? `<p class="wleft">❄️ Bugun yana <b>${me.left}</b> ta qor — raqib jamoa yonidagi <b>«Ot»</b> tugmasini bosing.${(me.revenge || []).length ? ` <b>🔥 ${me.revenge.map((t) => esc(wab(t))).join(', ')}</b> sizga qor otdi — qasos qori ikki baravar!` : ''}</p>
       <button class="btn" data-act="warinvite" style="width:100%;margin-top:8px">📣 Do‘stlarni yordamga chaqirish</button>` : '<p class="small">Raund yakunlandi 🏁 Qor yana yog‘sa — yangi raund!</p>'}`;
   const archa = TG_ID ? `<button class="glass box archacta" data-act="archamine"><span class="aci">☃️</span><span><b>${me && me.archa ? 'Qor uyumim' : 'Qor to‘pi xati'}</b><span class="small">Do‘stlaring seni qanchalik biladi? Har biri jamoangga +3/+5</span></span></button>` : '';
-  return head('Qor jangi') + `<div class="glass box smbox"><div class="schhead"><div class="label" style="margin:0">❄️ ${w.round || 1}-raund · qorbobolar</div><span class="small">⛄ ${warLeft(w.end)}</span></div>${warSnowmen(w)}</div>
-    <div class="glass box">${rows}<p class="small" style="margin:8px 0 0">G‘olib — har a’zoga eng ko‘p ball to‘plagan fakultet (jamoa ballari ÷ a’zolar soni).</p></div>
+  return head('Qor jangi') + `<div class="glass box smbox"><div class="schhead"><div class="label" style="margin:0">❄️ ${w.round || 1}-raund · qorbobolar</div><span class="small">⛄ ${warLeft(w.end)}</span></div>${warSnowmen(w)}${w.winner ? `<p style="margin:10px 0 0;text-align:center"><b>👑 G‘olib — ${esc(wab(w.winner))}!</b> Qorbobosini birinchi bo‘lib to‘liq yig‘di.</p>` : '<p class="small" style="margin:10px 0 0"><b>Yangi shart:</b> qorbobosini birinchi bo‘lib to‘liq (7/7) yig‘gan jamoa yutadi va raund shu zahoti tugaydi.</p>'}</div>
+    <div class="glass box">${rows}<p class="small" style="margin:8px 0 0">Qorbobo o‘rtacha ball bilan o‘sadi: jamoa ballari ÷ a’zolar soni. To‘liq qorbobo — o‘rtacha 20 ball.</p></div>
     <div class="glass box">${mine}</div>${warDuelsBlock(w)}${archa}${warCupBlock(w)}
     <div class="glass box"><div class="label">Jonli lenta</div>${feed}</div>`;
 }
@@ -2487,7 +2487,7 @@ async function warThrow(btn) {
   const me = S.war && S.war.me; if (!me) return; const target = btn.dataset.team;
   if (!me.left) return toast('Bugungi qorlaringiz tugadi. Do‘stlaringizni chaqiring — har biri +3/+5!');
   btn.classList.add('pop'); try { TG && TG.HapticFeedback && TG.HapticFeedback.impactOccurred('light'); } catch (e) {}
-  try { const r = await api('/api/snowwar/throw', { method: 'POST', body: { uid, target } }); me.left = r.left; toast(r.revenge ? `🔥 Qasos! ${r.target}’ga tegdi — ${r.team} +2` : `💥 ${r.target}’ga tegdi! ${r.team} +1`); await loadWar(); render(); }
+  try { const r = await api('/api/snowwar/throw', { method: 'POST', body: { uid, target } }); me.left = r.left; toast(r.finished ? `👑 Qorbobo to‘liq yig‘ildi! G‘olib — ${wab(r.finished)}` : r.revenge ? `🔥 Qasos! ${r.target}’ga tegdi — ${r.team} +2` : `💥 ${r.target}’ga tegdi! ${r.team} +1`); await loadWar(); render(); }
   catch (e) { toast(e.message); }
 }
 function warInvite() {
